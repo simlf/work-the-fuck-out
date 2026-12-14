@@ -5,30 +5,19 @@ on:
   pull_request:
 
 # The watch app is not built here: compiling needs the FR965 device files (Garmin login)
-# and its tests need the Mac simulator. `make check` covers it locally, pre-push.
+# and its tests need the Mac simulator. `mise run check` covers it locally, pre-push.
 jobs:
   program:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m unittest discover -s tools
+      - uses: jdx/mise-action@v2
+      - run: mise run test:program
 
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: npx -y npm@11.6.2 ci --no-audit --no-fund
-      - run: npx tsc --noEmit
-      - run: npx vitest run
-      - name: CLI end-to-end against wrangler dev
-        run: sh backend/e2e.sh
-        working-directory: .
+      - uses: jdx/mise-action@v2
+      - run: mise run test:backend
+      - run: mise run test:e2e

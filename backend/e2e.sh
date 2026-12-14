@@ -1,6 +1,6 @@
 #!/bin/sh
 # End-to-end: real Worker (wrangler dev) + local D1, driven by the wtfo CLI.
-# Runs in the node container (make test-e2e) or in CI.
+# Runs from mise run test:e2e or in CI.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT/backend"

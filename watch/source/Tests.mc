@@ -4,7 +4,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Test;
 
-// Unit tests (make test). Compiled only into the --unit-test build.
+// Unit tests (mise run test:watch). Compiled only into the --unit-test build.
 
 (:testhelper)
 function setUpStore() as Void {

@@ -67,7 +67,7 @@ function labDefault(key as String) as String {
     return "";
 }
 
-// `make lab` build only: points the simulator at `wrangler dev` (throwaway e2e token of backend/e2e.sh).
+// `mise run lab` build only: points the simulator at `wrangler dev` (throwaway e2e token of backend/e2e.sh).
 (:lab)
 function labDefault(key as String) as String {
     if (key.equals(Config.SERVER_URL)) { return "http://127.0.0.1:8787"; }

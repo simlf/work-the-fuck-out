@@ -3,7 +3,7 @@ import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Test;
 
-// Server sync tests (make test). No network: requests go to FakeNet, which answers from a script, and the
+// Server sync tests (mise run test:watch). No network: requests go to FakeNet, which answers from a script, and the
 // settings come from gConfigOverride, so the simulator's own settings and storage are never involved.
 
 // Stands in for the server: routes["GET /v1/plan"] = [code, body], or a list of such pairs used one after the other.
