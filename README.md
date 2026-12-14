@@ -44,9 +44,9 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 
 | Suite | Target | Runs in |
 |---|---|---|
-| program compiler | `mise run test:program` | container (Python) |
-| Worker API | `mise run test:backend` | container (vitest in workerd, local D1) + type check |
-| CLI end-to-end | `mise run test:e2e` | container: real `wrangler dev` + local D1 |
+| program compiler | `mise run test:program` | host (Python) |
+| Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
+| CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
 | watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
 
 CI (GitHub Actions) runs everything except the watch suite, which needs the Garmin device files

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Refuse to push unless every test suite passes. Bypass only knowingly: git push --no-verify
-# Git runs hooks with a bare PATH; Homebrew installs mise outside it.
-PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+# Git clients started outside a shell pass a minimal PATH; keep Homebrew's folders reachable for mise.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
 echo "pre-push: running mise run check..."
 if ! mise run check >/tmp/wtfo-pre-push.log 2>&1; then
   tail -40 /tmp/wtfo-pre-push.log

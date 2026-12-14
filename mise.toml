@@ -6,12 +6,13 @@
 [tools]
 node = "22"
 python = "3.12"
-# sops + age: the author's encrypted signing key. Unused unless you keep your own encrypted secrets.
-sops = "latest"
-age = "latest"
+# sops + age: only for the wtfo CLI's optional encrypted secrets file (secrets/wtfo.enc.yaml).
+sops = "3.13.3"
+age = "1.4.0"
 
 [env]
 KEY = ".keys/developer_key.der"
+WRANGLER_SEND_METRICS = "false"
 
 [tasks.build]
 description = "Compile the watch app to build/muscu.prg (Docker)"
@@ -32,7 +33,7 @@ run = "docker compose run --rm ciq monkeyc -f watch/lab.jungle -d fr965 -o build
 description = "Real Worker + local D1 on localhost:8787 for the simulator, seeded with the plan and today's agenda"
 depends = ["backend-deps"]
 dir = "backend"
-run = 'LAB_DATE=$(date +%F) sh lab.sh'
+run = "sh lab.sh"
 
 # Steps run one after another (not in parallel), in order of speed. Must pass before any push.
 [tasks.check]
@@ -102,7 +103,7 @@ run = [
   { task = "backend-deps" },
   { task = "hooks" },
   { task = "key" },
-  { task = "doctor" },
+  "tools/doctor.sh || true",
 ]
 
 [tasks.doctor]

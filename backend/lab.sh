@@ -1,7 +1,7 @@
 #!/bin/sh
 # Local server for the watch simulator (mise run lab-server): the real Worker (wrangler dev) on :8787 with a
 # local D1, seeded with the plan and today's agenda through the wtfo CLI. Ctrl-C stops it.
-# LAB_DATE is today's date on the Mac running the simulator (the shell may run in another timezone).
+# LAB_DATE (YYYY-MM-DD) overrides the seeded agenda day; it defaults to today.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT/backend"
@@ -19,7 +19,7 @@ curl -fs http://127.0.0.1:8787/health >/dev/null || { cat "$STATE/dev.log"; exit
 cd "$ROOT"
 export WTFO_URL=http://127.0.0.1:8787 WTFO_TOKEN=e2e-agent WTFO_SECRETS_FILE=/nonexistent
 python3 cli/wtfo plan push --note "lab" >/dev/null
-DAY=${LAB_DATE:?set LAB_DATE=YYYY-MM-DD}
+DAY=${LAB_DATE:-$(date +%F)}
 printf '{"days": [{"date": "%s", "items": [{"kind": "strength", "ref": "next"}, {"kind": "run", "type": "z2", "duration_min": 45, "max_distance_m": 7000, "target": {"hr_bpm": [130, 145]}}]}]}' "$DAY" \
   | python3 cli/wtfo agenda push >/dev/null
 echo "lab server ready: http://127.0.0.1:8787 (plan pushed, agenda seeded for $DAY)"
