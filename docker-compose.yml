@@ -6,14 +6,3 @@ services:
       - .:/work
       # Device definitions downloaded on the Mac with the SDK Manager.
       - "${HOME}/Library/Application Support/Garmin/ConnectIQ/Devices:/root/.Garmin/ConnectIQ/Devices:ro"
-  node:
-    image: node:22-bookworm
-    working_dir: /work/backend
-    volumes:
-      - .:/work
-      - backend-node-modules:/work/backend/node_modules
-    environment:
-      - WRANGLER_SEND_METRICS=false
-
-volumes:
-  backend-node-modules:

@@ -27,7 +27,7 @@ class WorkoutApp extends Application.AppBase {
 
 var gView as WorkoutView? = null;
 
-// `make lab` build only: a few seconds after start, saves one short session as if it had just been
+// `mise run lab` build only: a few seconds after start, saves one short session as if it had just been
 // done, to watch the upload reach the local server. Nothing of this is in the real app.
 (:nolab)
 function labProbe() as Void {}

@@ -19,26 +19,35 @@ What the project is for, and what it refuses to become, is in [VISION.md](VISION
 | `watch/` | Connect IQ app (Monkey C) |
 | `backend/` | Cloudflare Worker + D1: plan, workouts, agenda, run history, health, agent context API |
 | `cli/wtfo` | command line for the owner and their agents (stdlib Python) |
-| `backend/lab.sh` | local Worker (`wrangler dev`) seeded with the plan and today's agenda, for the simulator (`make lab-server`) |
+| `backend/lab.sh` | local Worker (`wrangler dev`) seeded with the plan and today's agenda, for the simulator (`mise run lab-server`) |
 
 ## Build and test
 
-Requirements: OrbStack or another Docker, `openssl`, the FR965 device files from the Garmin SDK
-Manager, and the Mac Connect IQ SDK for the simulator.
+Requirements: [mise](https://mise.jdx.dev) (`brew install mise`; do not pipe an install script into a shell),
+OrbStack or another Docker, `openssl`, the FR965 device files from the Garmin SDK Manager, and the Mac
+Connect IQ SDK for the simulator.
 
 ```sh
-make check   # every test suite + builds; the pre-push hook runs it (make hooks to enable)
-make build   # build/muscu.prg (compiled in the container)
-make demo    # build/muscu-demo.prg: autopilot walks through the screens in the simulator
-make lab     # build/muscu-lab.prg: simulator build wired to `make lab-server` (see "Watch sync")
+mise run setup    # mise install (node 22, python 3.12, sops, age), Docker check, compile image, backend deps, git hooks, signing key
+mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and device files, Mac SDK
+mise tasks        # every task with its description
+```
+
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
+
+```sh
+mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
+mise run build   # build/muscu.prg (compiled in the container)
+mise run demo    # build/muscu-demo.prg: autopilot walks through the screens in the simulator
+mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-server` (see "Watch sync")
 ```
 
 | Suite | Target | Runs in |
 |---|---|---|
-| program compiler | `make test-program` | container (Python) |
-| Worker API | `make test-backend` | container (vitest in workerd, local D1) + type check |
-| CLI end-to-end | `make test-e2e` | container: real `wrangler dev` + local D1 |
-| watch logic | `make test-watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
+| program compiler | `mise run test:program` | host (Python) |
+| Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
+| CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
+| watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
 
 CI (GitHub Actions) runs everything except the watch suite, which needs the Garmin device files
 and the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
@@ -278,7 +287,7 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 
 By cable, from the Mac (Garmin Forerunner 965, Docker/OrbStack running):
 
-1. `make build` compiles the program and the app (generates your signing key into `.keys/` on first run); it writes `build/muscu.prg`.
+1. `mise run build` compiles the program and the app (generates your signing key into `.keys/` on first run); it writes `build/muscu.prg`.
 2. Quit Garmin Express and Garmin Connect (they grab the USB connection). Plug the watch in.
 3. Open OpenMTP (the watch is MTP, Finder cannot see it).
 4. Copy `build/muscu.prg` into `GARMIN/Apps` on the watch, replacing the old `muscu.prg`.
@@ -306,7 +315,7 @@ to a new load, change it on the watch.
 This repository is the author's own setup, published as an example. To run it for yourself:
 
 1. **App id.** Replace the `id` in `watch/manifest.xml` with a new UUID (32 hex characters). The watch identifies an app by this id plus the signing key.
-2. **Signing key.** `make build` generates `.keys/developer_key.der` the first time. Back it up: a new key makes the watch treat the app as a different one and drop its saved weights and history.
+2. **Signing key.** `mise run build` generates `.keys/developer_key.der` the first time. Back it up: a new key makes the watch treat the app as a different one and drop its saved weights and history.
 3. **Worker.** In `backend/`, run `wrangler d1 create wtfo`, put the returned id in `wrangler.jsonc`, apply the migrations (`wrangler d1 migrations apply wtfo --remote`), set the secrets (`wrangler secret put AGENT_TOKEN`, `wrangler secret put WATCH_TOKEN`) and deploy with `wrangler deploy`.
 4. **CLI.** Set `WTFO_URL` and `WTFO_TOKEN` (add the Cloudflare Access variables if you put the Worker behind Access). Then `wtfo plan push` sends your program.
 5. **Program.** `program/` holds the author's own training program, loads and agenda. Edit them to yours; the compiler and tests read them.
@@ -348,14 +357,14 @@ was, with its weights and history intact.
   (`Program.mc`); the CLI end-to-end suite asserts the served sessions stay under 8000 bytes and within the chunk limits.
   A response too big for the watch (`reponse invalide`, code -402) keeps the built-in program.
 
-Tests: the watch suite (`make test-watch`, `SyncTests.mc`) runs the whole flow against a scripted server
+Tests: the watch suite (`mise run test:watch`, `SyncTests.mc`) runs the whole flow against a scripted server
 (plan install, offline, Access refused, half-downloaded plan, queue and retry, home items); the CLI end-to-end
 suite replays the same requests against a real Worker (`test_9_the_watch_sync_sequence`) and checks the
 Access headers with a stub server. To see it in the simulator against a real local Worker:
 
 ```sh
-make lab-server   # Worker + local D1 on localhost:8787, plan pushed, today's agenda seeded (stays in the foreground)
-make lab          # build/muscu-lab.prg: settings default to that server (throwaway e2e tokens), prints sync steps
+mise run lab-server   # Worker + local D1 on localhost:8787, plan pushed, today's agenda seeded (stays in the foreground)
+mise run lab          # build/muscu-lab.prg: settings default to that server (throwaway e2e tokens), prints sync steps
 ```
 
 then in the simulator turn **Use Device HTTPS Requirements** off (Settings menu; the lab server is plain http,

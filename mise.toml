@@ -1,0 +1,122 @@
+# Task runner and host tools. `mise tasks` lists every task; `mise run <task>` runs one.
+# Install mise with Homebrew (brew install mise), then `mise run setup`.
+# Personal settings (env vars, tool overrides) go in mise.local.toml, which git ignores.
+# Only compiling the watch app runs in Docker (docker-compose.yml); everything else uses the tools below.
+
+[tools]
+node = "22"
+python = "3.12"
+# sops + age: only for the wtfo CLI's optional encrypted secrets file (secrets/wtfo.enc.yaml).
+sops = "3.13.3"
+age = "1.4.0"
+
+[env]
+KEY = ".keys/developer_key.der"
+WRANGLER_SEND_METRICS = "false"
+
+[tasks.build]
+description = "Compile the watch app to build/muscu.prg (Docker)"
+depends = ["program", "key"]
+run = "docker compose run --rm ciq monkeyc -f watch/monkey.jungle -d fr965 -o build/muscu.prg -y $KEY -w"
+
+[tasks.demo]
+description = "Build build/muscu-demo.prg: autopilot walks through the screens in the simulator"
+depends = ["program", "key"]
+run = "docker compose run --rm ciq monkeyc -f watch/demo.jungle -d fr965 -o build/muscu-demo.prg -y $KEY -w"
+
+[tasks.lab]
+description = "Build build/muscu-lab.prg: simulator build whose settings default to `mise run lab-server`"
+depends = ["program", "key"]
+run = "docker compose run --rm ciq monkeyc -f watch/lab.jungle -d fr965 -o build/muscu-lab.prg -y $KEY -w"
+
+[tasks.lab-server]
+description = "Real Worker + local D1 on localhost:8787 for the simulator, seeded with the plan and today's agenda"
+depends = ["backend-deps"]
+dir = "backend"
+run = "sh lab.sh"
+
+# Steps run one after another (not in parallel), in order of speed. Must pass before any push.
+[tasks.check]
+description = "Every test suite and build, in order: test:program, test:backend, test:e2e, build, test:watch"
+run = [
+  { task = "test:program" },
+  { task = "test:backend" },
+  { task = "test:e2e" },
+  { task = "build" },
+  { task = "test:watch" },
+]
+
+[tasks."test:program"]
+description = "Program compiler tests (Python)"
+run = "python3 -m unittest discover -s tools"
+
+[tasks."test:backend"]
+description = "Worker API tests (vitest in workerd, local D1) and type check"
+depends = ["backend-deps"]
+dir = "backend"
+run = ["npx tsc --noEmit", "npx vitest run"]
+
+[tasks."test:e2e"]
+description = "wtfo CLI end-to-end against a real local Worker"
+depends = ["backend-deps"]
+dir = "backend"
+run = "sh e2e.sh"
+
+[tasks."test:watch"]
+description = "Watch unit tests: compiled in Docker, run in the Mac Connect IQ simulator"
+depends = ["program", "key"]
+run = [
+  "docker compose run --rm ciq monkeyc -f watch/test.jungle -d fr965 -o build/muscu-test.prg -y $KEY --unit-test",
+  "tools/simtest.sh",
+]
+
+[tasks.program]
+description = "Compile program/ into the per-session step lists the watch embeds"
+run = "python3 tools/build_program.py"
+
+[tasks.agenda]
+description = "Build a dated agenda file from program/week_template.json: mise run agenda <Monday YYYY-MM-DD> <weeks>"
+run = 'python3 tools/build_agenda.py "$usage_start" "$usage_weeks"'
+usage = '''
+arg "<start>" help="Monday the agenda starts on, YYYY-MM-DD"
+arg "<weeks>" help="number of weeks"
+'''
+
+[tasks.image]
+description = "Build the Docker images (Connect IQ compiler)"
+run = "docker compose build"
+
+[tasks.hooks]
+description = "Use the repo's git hooks (pre-push runs `mise run check`)"
+run = "git config core.hooksPath tools/hooks"
+
+[tasks.clean]
+description = "Delete build/"
+run = "rm -rf build"
+
+[tasks.setup]
+description = "One-time dev setup: tools, Docker check, compile image, backend deps, git hooks, signing key"
+run = [
+  "mise install",
+  "tools/check-docker.sh",
+  { task = "image" },
+  { task = "backend-deps" },
+  { task = "hooks" },
+  { task = "key" },
+  "tools/doctor.sh || true",
+]
+
+[tasks.doctor]
+description = "List what only a person can do (Garmin SDK Manager sign-in and device files, Mac SDK) and what is done"
+run = "tools/doctor.sh"
+
+[tasks.key]
+description = "Create the watch signing key .keys/developer_key.der if missing (never regenerate it)"
+hide = true
+run = "tools/make-key.sh"
+
+[tasks.backend-deps]
+description = "Install the Worker's npm dependencies"
+hide = true
+dir = "backend"
+run = "npx -y npm@11.6.2 ci --no-audit --no-fund"
