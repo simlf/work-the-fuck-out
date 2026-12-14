@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refuse to push unless every test suite passes. Bypass only knowingly: git push --no-verify
+echo "pre-push: running make check..."
+if ! make check >/tmp/wtfo-pre-push.log 2>&1; then
+  tail -40 /tmp/wtfo-pre-push.log
+  echo "pre-push: make check failed, push refused (full log: /tmp/wtfo-pre-push.log)"
+  exit 1
+fi
+echo "pre-push: all tests passed"

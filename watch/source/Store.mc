@@ -1,0 +1,103 @@
+import Toybox.Application;
+import Toybox.Lang;
+
+// Persistent state on the watch: working weights, last reps, hints, rotation, history.
+module Store {
+    function getWeight(key as String, dflt as Float) as Float {
+        var v = Application.Storage.getValue("w." + key);
+        return v == null ? dflt : (v as Numeric).toFloat();
+    }
+
+    function setWeight(key as String, w as Float) as Void {
+        Application.Storage.setValue("w." + key, w);
+    }
+
+    function getLast(key as String) as Array<Number>? {
+        return Application.Storage.getValue("l." + key) as Array<Number>?;
+    }
+
+    function setLast(key as String, reps as Array<Number>) as Void {
+        Application.Storage.setValue("l." + key, reps);
+    }
+
+    function getHint(key as String) as String? {
+        return Application.Storage.getValue("h." + key) as String?;
+    }
+
+    // progressed = load was raised after the last session: restart at the bottom of the range.
+    function isProgressed(key as String) as Boolean {
+        return Application.Storage.getValue("p." + key) == true;
+    }
+
+    function setOutcome(key as String, hint as String?, progressed as Boolean) as Void {
+        if (hint == null) {
+            Application.Storage.deleteValue("h." + key);
+        } else {
+            Application.Storage.setValue("h." + key, hint);
+        }
+        Application.Storage.setValue("p." + key, progressed);
+    }
+
+    function nextSession() as String {
+        var i = Application.Storage.getValue("rot");
+        var n = i == null ? 0 : i as Number;
+        var rot = Program.rotation();
+        return rot[n % rot.size()];
+    }
+
+    // Doing a rotation session moves the pointer to the one after it; bonus sessions don't.
+    function advanceRotation(id as String) as Void {
+        var rot = Program.rotation();
+        for (var i = 0; i < rot.size(); i++) {
+            if (rot[i].equals(id)) {
+                Application.Storage.setValue("rot", (i + 1) % rot.size());
+                return;
+            }
+        }
+    }
+
+    function historyCount() as Number {
+        var n = Application.Storage.getValue("hn");
+        return n == null ? 0 : n as Number;
+    }
+
+    function getHistory(n as Number) as Dictionary? {
+        var r = Application.Storage.getValue("hist." + n);
+        return r instanceof Dictionary ? r as Dictionary : null;
+    }
+
+    // History records not yet confirmed by the server, oldest first. Records saved before the
+    // watch could sync have no queue yet: all of them are still to send (the server ignores repeats).
+    function pending() as Array<Number> {
+        var q = Application.Storage.getValue("hq");
+        if (q instanceof Array) {
+            return q as Array<Number>;
+        }
+        var all = [] as Array<Number>;
+        for (var i = 0; i < historyCount(); i++) {
+            all.add(i);
+        }
+        return all;
+    }
+
+    // Uploaded (or refused for good by the server): the record stays in the local history either way.
+    function markDone(n as Number) as Void {
+        var left = [] as Array<Number>;
+        var q = pending();
+        for (var i = 0; i < q.size(); i++) {
+            if (q[i] != n) {
+                left.add(q[i]);
+            }
+        }
+        Application.Storage.setValue("hq", left);
+    }
+
+    function appendHistory(rec as Dictionary) as Void {
+        var n = historyCount();
+        var q = pending();
+        q.add(n);
+        Application.Storage.setValue("hist." + n, rec);
+        Application.Storage.setValue("hq", q);
+        Application.Storage.setValue("hn", n + 1);
+    }
+}

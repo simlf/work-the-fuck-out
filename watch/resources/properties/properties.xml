@@ -1,0 +1,6 @@
+<properties>
+    <property id="serverUrl" type="string"></property>
+    <property id="watchToken" type="string"></property>
+    <property id="cfAccessId" type="string"></property>
+    <property id="cfAccessSecret" type="string"></property>
+</properties>

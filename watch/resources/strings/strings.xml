@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">Muscu</string>
+    <string id="SetServerUrl">URL du serveur</string>
+    <string id="SetServerUrlHint">https://... (vide = pas de synchro)</string>
+    <string id="SetWatchToken">Jeton de la montre</string>
+    <string id="SetWatchTokenHint">Jeton Bearer du serveur (watch)</string>
+    <string id="SetAccessId">Cloudflare Access: Client Id</string>
+    <string id="SetAccessIdHint">En-tete CF-Access-Client-Id (optionnel)</string>
+    <string id="SetAccessSecret">Cloudflare Access: Client Secret</string>
+    <string id="SetAccessSecretHint">En-tete CF-Access-Client-Secret (optionnel)</string>
+</strings>

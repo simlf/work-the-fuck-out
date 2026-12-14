@@ -1,0 +1,14 @@
+<settings>
+    <setting propertyKey="@Properties.serverUrl" title="@Strings.SetServerUrl" prompt="@Strings.SetServerUrlHint">
+        <settingConfig type="alphaNumeric" maxLength="200"/>
+    </setting>
+    <setting propertyKey="@Properties.watchToken" title="@Strings.SetWatchToken" prompt="@Strings.SetWatchTokenHint">
+        <settingConfig type="alphaNumeric" maxLength="200"/>
+    </setting>
+    <setting propertyKey="@Properties.cfAccessId" title="@Strings.SetAccessId" prompt="@Strings.SetAccessIdHint">
+        <settingConfig type="alphaNumeric" maxLength="200"/>
+    </setting>
+    <setting propertyKey="@Properties.cfAccessSecret" title="@Strings.SetAccessSecret" prompt="@Strings.SetAccessSecretHint">
+        <settingConfig type="alphaNumeric" maxLength="200"/>
+    </setting>
+</settings>

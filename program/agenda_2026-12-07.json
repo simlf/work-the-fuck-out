@@ -1,0 +1,86 @@
+{"days": [
+    {"date": "2026-12-07", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-08", "items": [
+      {"kind": "run", "type": "easy", "id": "2026-12-08-easy-run", "name": "Course facile", "duration_min": 35, "max_distance_m": 7000, "target": {"hr_bpm": [110, 150]}, "required": true, "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). Douleur au pied, mollet ou tendon d'Achille : on coupe."}
+    ]},
+    {"date": "2026-12-09", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-10", "items": [
+      {"kind": "cardio", "modality": "yoga", "id": "2026-12-10-yoga-mobility", "name": "Yoga ou mobilite", "duration_min": 30, "target": {"zone": 1}, "required": false, "low_impact": true, "note": "Libre : yoga, mobilite ou Pilates. Jamais obligatoire. Pas d'intensite avant le full body de demain."}
+    ]},
+    {"date": "2026-12-11", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-12", "items": [
+      {"kind": "cardio", "modality": "indoor-bike", "id": "2026-12-12-hiit-off-feet", "name": "4 x 4 min haute intensite (hors pieds)", "steps": [{"t": "warm", "dur_s": 600, "hr_bpm": [100, 140]}, {"t": "work", "reps": 4, "dur_s": 240, "hr_bpm": [181, 200], "rec": {"dur_s": 180, "hr_bpm": [100, 140]}}, {"t": "cool", "dur_s": 300, "hr_bpm": [90, 130]}], "required": false, "low_impact": true, "note": "Velo, RPM ou rameur, jamais en courant avant fin janvier 2027. FC 181+ sur les 4 min, 3 min de recup. Toutes les 1 a 2 semaines au plus."}
+    ]},
+    {"date": "2026-12-13", "items": [
+      {"kind": "cardio", "modality": "bike", "id": "2026-12-13-long-ride", "name": "Velo long facile", "duration_min": 90, "target": {"hr_bpm": [100, 146]}, "required": false, "low_impact": true, "note": "1h30 a 3h, FC sous 146, allure de conversation. Bonus jamais obligatoire; reste a 1h30 si le full body de lundi est jambes lourdes."}
+    ]},
+    {"date": "2026-12-14", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-15", "items": [
+      {"kind": "run", "type": "easy", "id": "2026-12-15-easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7000, "target": {"hr_bpm": [110, 150]}, "required": true, "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."}
+    ]},
+    {"date": "2026-12-16", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-17", "items": [
+      {"kind": "cardio", "modality": "yoga", "id": "2026-12-17-yoga-mobility", "name": "Yoga ou mobilite", "duration_min": 30, "target": {"zone": 1}, "required": false, "low_impact": true, "note": "Libre : yoga, mobilite ou Pilates. Jamais obligatoire. Pas d'intensite avant le full body de demain."}
+    ]},
+    {"date": "2026-12-18", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-19", "items": [
+      {"kind": "run", "type": "easy", "id": "2026-12-19-mini-run", "name": "Mini-course", "duration_min": 20, "max_distance_m": 4000, "target": {"hr_bpm": [110, 150]}, "required": false, "note": "15 a 20 min tres facile. On saute si les mollets ou les pieds sont raides apres le full body."}
+    ]},
+    {"date": "2026-12-20", "items": [
+      {"kind": "cardio", "modality": "bike", "id": "2026-12-20-long-ride", "name": "Velo long facile", "duration_min": 90, "target": {"hr_bpm": [100, 146]}, "required": false, "low_impact": true, "note": "1h30 a 3h, FC sous 146, allure de conversation. Bonus jamais obligatoire; reste a 1h30 si le full body de lundi est jambes lourdes."}
+    ]},
+    {"date": "2026-12-21", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-22", "items": [
+      {"kind": "run", "type": "easy", "id": "2026-12-22-easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7000, "target": {"hr_bpm": [110, 150]}, "required": true, "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."}
+    ]},
+    {"date": "2026-12-23", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-24", "items": [
+      {"kind": "cardio", "modality": "yoga", "id": "2026-12-24-yoga-mobility", "name": "Yoga ou mobilite", "duration_min": 30, "target": {"zone": 1}, "required": false, "low_impact": true, "note": "Libre : yoga, mobilite ou Pilates. Jamais obligatoire. Pas d'intensite avant le full body de demain."}
+    ]},
+    {"date": "2026-12-25", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-26", "items": [
+      {"kind": "cardio", "modality": "class", "id": "2026-12-26-hiit-class", "name": "Cours collectif haute intensite (RPM, Hyrox...)", "duration_min": 45, "target": {"zone": 4}, "required": false, "note": "Compte comme la seance haute intensite. Si c'est du Hyrox ou du circuit avec course, pas de sprint en sandales : on choisit les ateliers sur machine."}
+    ]},
+    {"date": "2026-12-27", "items": [
+      {"kind": "cardio", "modality": "bike", "id": "2026-12-27-long-ride", "name": "Velo long facile", "duration_min": 90, "target": {"hr_bpm": [100, 146]}, "required": false, "low_impact": true, "note": "1h30 a 3h, FC sous 146, allure de conversation. Bonus jamais obligatoire; reste a 1h30 si le full body de lundi est jambes lourdes."}
+    ]},
+    {"date": "2026-12-28", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-29", "items": [
+      {"kind": "run", "type": "easy", "id": "2026-12-29-easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7000, "target": {"hr_bpm": [110, 150]}, "required": true, "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."}
+    ]},
+    {"date": "2026-12-30", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2026-12-31", "items": [
+      {"kind": "cardio", "modality": "yoga", "id": "2026-12-31-yoga-mobility", "name": "Yoga ou mobilite", "duration_min": 30, "target": {"zone": 1}, "required": false, "low_impact": true, "note": "Libre : yoga, mobilite ou Pilates. Jamais obligatoire. Pas d'intensite avant le full body de demain."}
+    ]},
+    {"date": "2027-01-01", "items": [
+      {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
+    ]},
+    {"date": "2027-01-02", "items": [
+      {"kind": "run", "type": "easy", "id": "2027-01-02-mini-run", "name": "Mini-course", "duration_min": 20, "max_distance_m": 4000, "target": {"hr_bpm": [110, 150]}, "required": false, "note": "15 a 20 min tres facile. On saute si les mollets ou les pieds sont raides apres le full body."}
+    ]},
+    {"date": "2027-01-03", "items": [
+      {"kind": "cardio", "modality": "bike", "id": "2027-01-03-long-ride", "name": "Velo long facile", "duration_min": 90, "target": {"hr_bpm": [100, 146]}, "required": false, "low_impact": true, "note": "1h30 a 3h, FC sous 146, allure de conversation. Bonus jamais obligatoire; reste a 1h30 si le full body de lundi est jambes lourdes."}
+    ]}
+]}

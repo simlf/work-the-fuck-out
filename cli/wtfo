@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""wtfo: command line access to the training backend, for the owner and their agents.
+
+Output is JSON on stdout (agenda show/today print readable text unless --json);
+errors go to stderr with exit code 1. Never prompts, never prints the token.
+
+Config (first found wins):
+  WTFO_URL / WTFO_TOKEN environment variables
+  secrets/wtfo.enc.yaml (SOPS) with keys url and agent_token
+Optional Cloudflare Access service token, sent as CF-Access-Client-Id / CF-Access-Client-Secret
+headers on every request when both are set (never printed):
+  WTFO_CF_ACCESS_CLIENT_ID / WTFO_CF_ACCESS_CLIENT_SECRET environment variables
+  secrets/wtfo.enc.yaml keys cf_access_client_id and cf_access_client_secret
+
+Commands:
+  wtfo context [--days N]           everything an agent needs: plan, next session,
+                                    recent workouts, per-exercise progress, health
+  wtfo plan show                    current plan version, sessions, rotation
+  wtfo plan source                  program + loads of the current plan
+  wtfo plan push [--program F] [--loads F] [--note TEXT] [--rotation A,B,C] [--dry-run]
+                                    compile the program and upload it as a new version
+  wtfo session ID                   compiled session as the watch receives it
+  wtfo workouts [--since YYYY-MM-DD] [--limit N]
+  wtfo exercises                    progress per exercise
+  wtfo health get [--since YYYY-MM-DD]
+  wtfo health set YYYY-MM-DD [FILE] metrics JSON from FILE or stdin
+  wtfo agenda push [FILE]           PUT /v1/agenda from a JSON file or stdin ({"days": [{date, items}]});
+                                    replaces the listed days, any item kind the server accepts. Days before
+                                    today (Europe/Paris) are refused, run items are checked against the limits
+                                    (see `limits`), and the days it replaces are kept in the history
+  wtfo agenda show [--from D] [--to D] [--json]
+                                    dated items (default: today and the next 14 days)
+  wtfo agenda today [--date D] [--json]
+                                    one day as the watch sees it (strength refs resolved)
+  wtfo agenda history [--from D] [--to D] [--json]
+                                    the versions of days that an agenda push replaced (default: today and the
+                                    next 14 days), newest first: what changed, ready to be sent again
+  wtfo run add DATE TYPE (--duration-min N | --distance-m N) [--max-distance-m N] [--hr LOW-HIGH]
+              [--pace M:SS-M:SS] [--note TEXT] [--required|--optional] [--id ID] [--dry-run]
+                                    add one run to a day, keeping that day's other items. A run is a bonus
+                                    (optional) unless --required: only the plan's foundation is required.
+                                    TYPE: z2 easy tempo interval long recovery free
+  wtfo limits show [--json]         the safety limits the server enforces on agenda pushes
+  wtfo limits set run-max-distance --meters N --until YYYY-MM-DD [--note TEXT]
+                                    OWNER ONLY: change the longest run an agenda item may allow, up to and
+                                    including that date. The coach never runs this; an agenda push cannot.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+from build_program import compile_program  # noqa: E402
+
+DEFAULT_PROGRAM = ROOT / "program" / "fullbody_abc_v2.json"
+DEFAULT_LOADS = ROOT / "program" / "loads.json"
+SECRETS = Path(os.environ.get("WTFO_SECRETS_FILE") or ROOT / "secrets" / "wtfo.enc.yaml")
+
+
+class CliError(Exception):
+    pass
+
+
+def sops_values():
+    """Decrypted secrets/wtfo.enc.yaml as a dict (empty when the file does not exist)."""
+    if not SECRETS.exists():
+        return {}
+    try:
+        out = subprocess.run(["sops", "-d", "--output-type", "json", str(SECRETS)],
+                             check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as err:
+        raise CliError(f"cannot decrypt {SECRETS.name} with sops: {err}")
+    return json.loads(out)
+
+
+def config():
+    """(url, token, access headers). The Access headers are {} unless a service token is configured."""
+    url, token = os.environ.get("WTFO_URL"), os.environ.get("WTFO_TOKEN")
+    access_id = os.environ.get("WTFO_CF_ACCESS_CLIENT_ID") or None
+    access_secret = os.environ.get("WTFO_CF_ACCESS_CLIENT_SECRET") or None
+    if not url or not token:
+        data = sops_values()
+        url = url or data.get("url")
+        token = token or data.get("agent_token")
+        access_id = access_id or data.get("cf_access_client_id")
+        access_secret = access_secret or data.get("cf_access_client_secret")
+    elif (not access_id or not access_secret) and SECRETS.exists():
+        # url and token came from the environment: the Access token is optional, so a file that
+        # cannot be decrypted here must not break a call that did not need it.
+        try:
+            data = sops_values()
+        except CliError:
+            data = {}
+        access_id = access_id or data.get("cf_access_client_id")
+        access_secret = access_secret or data.get("cf_access_client_secret")
+    if not url or not token:
+        raise CliError("set WTFO_URL and WTFO_TOKEN (or create secrets/wtfo.enc.yaml)")
+    if bool(access_id) != bool(access_secret):
+        raise CliError("Cloudflare Access needs both the client id and the client secret "
+                       "(WTFO_CF_ACCESS_CLIENT_ID / WTFO_CF_ACCESS_CLIENT_SECRET, or cf_access_client_id / "
+                       "cf_access_client_secret in secrets/wtfo.enc.yaml); only one is set")
+    access = {"CF-Access-Client-Id": access_id, "CF-Access-Client-Secret": access_secret} if access_id else {}
+    return url.rstrip("/"), token, access
+
+
+def request(method, path, payload=None):
+    url, token, access = config()
+    data = None if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(url + path, data=data, method=method,
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                                          "User-Agent": "wtfo-cli", **access})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            return json.loads(res.read() or b"null")
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode(errors="replace")
+        try:
+            detail = json.loads(detail).get("error", detail)
+        except (ValueError, AttributeError):
+            # not the API's own JSON error: probably the Cloudflare Access page in front of it
+            if err.code in (401, 403) and not access:
+                detail = ("blocked before the API (no Cloudflare Access service token sent: set "
+                          "WTFO_CF_ACCESS_CLIENT_ID and WTFO_CF_ACCESS_CLIENT_SECRET)")
+            else:
+                detail = detail[:200]
+        raise CliError(f"{method} {path}: HTTP {err.code}: {detail}")
+    except urllib.error.URLError as err:
+        raise CliError(f"cannot reach {url}: {err.reason}")
+
+
+def load_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError) as err:
+        raise CliError(f"cannot read {path}: {err}")
+
+
+def plan_push(args):
+    program, loads = load_json(args.program), load_json(args.loads)
+    try:
+        compiled = compile_program(program, loads)
+    except (ValueError, KeyError) as err:
+        raise CliError(f"program does not compile: {err}")
+    sessions = {s["id"]: s for s, _ in compiled}
+    summary = [{"id": s["id"], "name": s["name"], "steps": len(s["steps"]), "est_min": round(m)} for s, m in compiled]
+    if args.dry_run:
+        return {"dry_run": True, "sessions": summary}
+    payload = {"source": program, "loads": loads, "sessions": sessions, "note": args.note,
+               "rotation": args.rotation.split(",")}
+    res = request("PUT", "/v1/plan", payload)
+    return {"version": res["version"], "sessions": summary}
+
+
+def health_set(args):
+    raw = Path(args.file).read_text() if args.file else sys.stdin.read()
+    try:
+        metrics = json.loads(raw)
+    except ValueError as err:
+        raise CliError(f"metrics must be JSON: {err}")
+    return request("PUT", f"/v1/health/{args.date}", metrics)
+
+
+def query(params):
+    pairs = [f"{k}={v}" for k, v in params.items() if v is not None]
+    return ("?" + "&".join(pairs)) if pairs else ""
+
+
+# ---- agenda -------------------------------------------------------------------
+
+RUN_TYPES = ["z2", "easy", "tempo", "interval", "long", "recovery", "free"]
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+PACE_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
+PACE_MIN_S, PACE_MAX_S = 120, 900  # same bounds as the backend
+HR_MIN, HR_MAX = 40, 220
+
+
+def parse_date(text, what="date"):
+    if not DATE_RE.match(text or ""):
+        raise CliError(f"{what} must be YYYY-MM-DD, got {text!r}")
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        raise CliError(f"{what} {text} is not a real calendar date")
+    return text
+
+
+def parse_pace_time(text):
+    """'6:10' -> 370 seconds per km."""
+    m = PACE_RE.match(text.strip())
+    if not m:
+        raise CliError(f"pace {text!r} must look like M:SS (e.g. 6:10)")
+    minutes, seconds = int(m.group(1)), int(m.group(2))
+    if seconds > 59:
+        raise CliError(f"pace {text!r}: seconds must be 00..59")
+    total = minutes * 60 + seconds
+    if not PACE_MIN_S <= total <= PACE_MAX_S:
+        raise CliError(f"pace {text!r} is outside {PACE_MIN_S // 60}:00..{PACE_MAX_S // 60}:00 per km")
+    return total
+
+
+def parse_pace_range(text):
+    """'6:10-5:50' -> [350, 370] (seconds per km, fast end first; either order accepted)."""
+    parts = (text or "").split("-")
+    if len(parts) != 2:
+        raise CliError(f"pace {text!r} must be a range M:SS-M:SS (e.g. 6:10-5:50)")
+    a, b = parse_pace_time(parts[0]), parse_pace_time(parts[1])
+    if a == b:
+        raise CliError(f"pace {text!r}: the two ends must differ")
+    return sorted([a, b])
+
+
+def parse_hr_range(text):
+    """'130-145' -> [130, 145] bpm."""
+    parts = (text or "").split("-")
+    if len(parts) != 2 or not all(p.strip().isdigit() for p in parts):
+        raise CliError(f"hr {text!r} must be a range LOW-HIGH in bpm (e.g. 130-145)")
+    a, b = int(parts[0]), int(parts[1])
+    if a == b:
+        raise CliError(f"hr {text!r}: the two ends must differ")
+    lo, hi = sorted([a, b])
+    if lo < HR_MIN or hi > HR_MAX:
+        raise CliError(f"hr {text!r} must stay within {HR_MIN}..{HR_MAX} bpm")
+    return [lo, hi]
+
+
+def build_run_item(run_type, duration_min=None, distance_m=None, hr=None, pace=None, note=None,
+                   required=False, item_id=None, max_distance_m=None):
+    """The run item as the backend expects it (see PUT /v1/agenda). A bonus unless required=True."""
+    if run_type not in RUN_TYPES:
+        raise CliError(f"type {run_type!r} must be one of {', '.join(RUN_TYPES)}")
+    if (duration_min is None) == (distance_m is None):
+        raise CliError("give exactly one of --duration-min or --distance-m")
+    if max_distance_m is not None and distance_m is not None:
+        raise CliError("--max-distance-m is for runs planned by --duration-min, not with --distance-m")
+    for name, value in (("--duration-min", duration_min), ("--distance-m", distance_m), ("--max-distance-m", max_distance_m)):
+        if value is not None and value < 1:
+            raise CliError(f"{name} must be a positive whole number")
+    item = {"kind": "run", "type": run_type}
+    if item_id:
+        item["id"] = item_id
+    if duration_min is not None:
+        item["duration_min"] = duration_min
+    else:
+        item["distance_m"] = distance_m
+    if max_distance_m is not None:
+        item["max_distance_m"] = max_distance_m
+    target = {}
+    if hr:
+        target["hr_bpm"] = parse_hr_range(hr)
+    if pace:
+        target["pace_s_per_km"] = parse_pace_range(pace)
+    if target:
+        item["target"] = target
+    if note:
+        item["note"] = note
+    item["required"] = bool(required)
+    return item
+
+
+def merge_run_into_day(items, new_item, date):
+    """Existing items of the day plus the new run; assigns a free id when none was given."""
+    taken = {it.get("id") for it in items if it.get("kind") == "run"}
+    item = dict(new_item)
+    if "id" in item:
+        if item["id"] in taken:
+            raise CliError(f"{date} already has a run with id {item['id']!r}")
+    else:
+        n = 1
+        while f"{date}-{item['type']}-{n}" in taken:
+            n += 1
+        item["id"] = f"{date}-{item['type']}-{n}"
+    return [*items, item]
+
+
+def agenda_query(frm=None, to=None):
+    return query({"from": frm, "to": to})
+
+
+def agenda_push(args):
+    if args.file and args.file != "-":
+        raw = Path(args.file).read_text() if Path(args.file).exists() else None
+        if raw is None:
+            raise CliError(f"cannot read {args.file}: no such file")
+    else:
+        if sys.stdin.isatty():
+            raise CliError("no FILE given and stdin is a terminal; pass a file or pipe JSON in")
+        raw = sys.stdin.read()
+    try:
+        payload = json.loads(raw)
+    except ValueError as err:
+        raise CliError(f"agenda must be JSON: {err}")
+    if not isinstance(payload, dict) or not isinstance(payload.get("days"), list) or not payload["days"]:
+        raise CliError('agenda JSON must look like {"days": [{"date": "YYYY-MM-DD", "items": [...]}]}')
+    for i, day in enumerate(payload["days"]):
+        if not isinstance(day, dict) or not isinstance(day.get("items"), list):
+            raise CliError(f"days[{i}] must be an object with an items list")
+        parse_date(day.get("date"), f"days[{i}].date")
+    return request("PUT", "/v1/agenda", payload)
+
+
+def fmt_pace(seconds):
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def fmt_target(target):
+    parts = []
+    if "zone" in target:
+        parts.append(f"zone {target['zone']}")
+    if "hr_bpm" in target:
+        parts.append(f"HR {target['hr_bpm'][0]}-{target['hr_bpm'][1]}")
+    if "pace_s_per_km" in target:
+        lo, hi = target["pace_s_per_km"]
+        parts.append(f"pace {fmt_pace(lo)}-{fmt_pace(hi)}/km")
+    return parts
+
+
+def fmt_tail(item):
+    parts = ["required" if item.get("required") is True else "optional"]
+    if item.get("id"):
+        parts.append(f"[{item['id']}]")
+    if item.get("note"):
+        parts.append(f"- {item['note']}")
+    return parts
+
+
+def fmt_item(item):
+    kind = item.get("kind")
+    if kind in ("run", "cardio"):
+        parts = ["run", item.get("type", "?")] if kind == "run" else ["cardio", item.get("modality", "?")]
+        if item.get("name") and kind == "cardio":
+            parts.append(f"\"{item['name']}\"")
+        if "duration_min" in item:
+            parts.append(f"{item['duration_min']} min")
+        if "distance_m" in item:
+            parts.append(f"{item['distance_m'] / 1000:g} km")
+        if "max_distance_m" in item:
+            parts.append(f"max {item['max_distance_m'] / 1000:g} km")
+        if item.get("steps"):
+            parts.append(f"{len(item['steps'])} steps")
+        parts.extend(fmt_target(item.get("target") or {}))
+        if item.get("low_impact"):
+            parts.append("low impact")
+        parts.extend(fmt_tail(item))
+        return "  ".join(parts)
+    if kind == "strength":
+        text = f"strength  {item.get('ref', 'next')}"
+        if item.get("session") and item.get("session") != item.get("ref"):
+            text += f" -> {item['session']}"
+        if item.get("name"):
+            text += f" ({item['name']})"
+        if item.get("note"):
+            text += f"  - {item['note']}"
+        return text
+    # kinds added by newer servers: show them compactly rather than hide them
+    return f"{kind}  {json.dumps({k: v for k, v in item.items() if k != 'kind'}, ensure_ascii=False)}"
+
+
+def fmt_days(days):
+    if not days:
+        return "(nothing planned)"
+    lines = []
+    for day in days:
+        lines.append(day["date"])
+        lines.extend(f"  {fmt_item(it)}" for it in day["items"])
+    return "\n".join(lines)
+
+
+def agenda_show(args):
+    if args.frm:
+        parse_date(args.frm, "--from")
+    if args.to:
+        parse_date(args.to, "--to")
+    res = request("GET", f"/v1/agenda{agenda_query(args.frm, args.to)}")
+    if args.json:
+        return res
+    return f"{res['from']} .. {res['to']}\n{fmt_days(res['days'])}"
+
+
+def agenda_today(args):
+    date = args.date
+    if date:
+        parse_date(date, "--date")
+    else:
+        # the server owns "today" (Europe/Paris); an empty read returns it as `from`
+        date = request("GET", "/v1/agenda")["from"]
+    res = request("GET", f"/v1/today{query({'date': date})}")
+    if args.json:
+        return res
+    return f"{res['date']}\n" + ("\n".join(f"  {fmt_item(it)}" for it in res["items"]) or "  (nothing planned)")
+
+
+def agenda_history(args):
+    if args.frm:
+        parse_date(args.frm, "--from")
+    if args.to:
+        parse_date(args.to, "--to")
+    res = request("GET", f"/v1/agenda/history{agenda_query(args.frm, args.to)}")
+    if args.json:
+        return res
+    if not res["versions"]:
+        return f"{res['from']} .. {res['to']}\n(no replaced day)"
+    lines = [f"{res['from']} .. {res['to']}"]
+    for v in res["versions"]:
+        lines.append(f"{v['date']}  replaced {v['replaced_at']}  (version {v['id']}, {len(v['items'])} items)")
+        lines.extend(f"  {fmt_item(it)}" for it in v["items"])
+    return "\n".join(lines)
+
+
+# ---- limits -------------------------------------------------------------------
+
+LIMIT_NAMES = {"run-max-distance": "run_max_distance_m"}
+
+
+def fmt_limit(name, limit):
+    cli_name = {v: k for k, v in LIMIT_NAMES.items()}.get(name, name)
+    text = f"{cli_name}  {limit['value']} m  until {limit['until']}  ({'active' if limit['active'] else 'ended'})"
+    return text + (f"  - {limit['note']}" if limit.get("note") else "")
+
+
+def limits_show(args):
+    res = request("GET", "/v1/limits")
+    if args.json:
+        return res
+    if not res["limits"]:
+        return "(no limit)"
+    return "\n".join(fmt_limit(name, limit) for name, limit in res["limits"].items())
+
+
+def limits_set(args):
+    until = parse_date(args.until, "--until")
+    if args.meters < 1:
+        raise CliError("--meters must be a positive whole number")
+    payload = {"value": args.meters, "until": until}
+    if args.note:
+        payload["note"] = args.note
+    return request("PUT", f"/v1/limits/{LIMIT_NAMES[args.name]}", payload)
+
+
+def run_add(args):
+    parse_date(args.date)
+    item = build_run_item(args.type, args.duration_min, args.distance_m, args.hr, args.pace, args.note,
+                          args.required, args.id, args.max_distance_m)
+    day = request("GET", f"/v1/agenda{agenda_query(args.date, args.date)}")["days"]
+    existing = next((d["items"] for d in day if d["date"] == args.date), [])
+    items = merge_run_into_day(existing, item, args.date)
+    payload = {"days": [{"date": args.date, "items": items}]}
+    if args.dry_run:
+        return {"dry_run": True, **payload}
+    request("PUT", "/v1/agenda", payload)
+    return {"date": args.date, "added": items[-1], "items": len(items)}
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="wtfo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("context")
+    c.add_argument("--days", type=int, default=28)
+    c.set_defaults(run=lambda a: request("GET", f"/v1/context{query({'days': a.days})}"))
+
+    plan = sub.add_parser("plan").add_subparsers(dest="plan_cmd", required=True)
+    plan.add_parser("show").set_defaults(run=lambda a: request("GET", "/v1/plan"))
+    plan.add_parser("source").set_defaults(run=lambda a: request("GET", "/v1/plan/source"))
+    push = plan.add_parser("push")
+    push.add_argument("--program", default=str(DEFAULT_PROGRAM))
+    push.add_argument("--loads", default=str(DEFAULT_LOADS))
+    push.add_argument("--note")
+    push.add_argument("--rotation", default="A,B,C")
+    push.add_argument("--dry-run", action="store_true")
+    push.set_defaults(run=plan_push)
+
+    s = sub.add_parser("session")
+    s.add_argument("id")
+    s.set_defaults(run=lambda a: request("GET", f"/v1/plan/sessions/{a.id}"))
+
+    w = sub.add_parser("workouts")
+    w.add_argument("--since")
+    w.add_argument("--limit", type=int)
+    w.set_defaults(run=lambda a: request("GET", f"/v1/workouts{query({'since': a.since, 'limit': a.limit})}"))
+
+    sub.add_parser("exercises").set_defaults(run=lambda a: request("GET", "/v1/exercises"))
+
+    h = sub.add_parser("health").add_subparsers(dest="health_cmd", required=True)
+    hg = h.add_parser("get")
+    hg.add_argument("--since")
+    hg.set_defaults(run=lambda a: request("GET", f"/v1/health{query({'since': a.since})}"))
+    hs = h.add_parser("set")
+    hs.add_argument("date")
+    hs.add_argument("file", nargs="?")
+    hs.set_defaults(run=health_set)
+
+    ag = sub.add_parser("agenda").add_subparsers(dest="agenda_cmd", required=True)
+    ap = ag.add_parser("push")
+    ap.add_argument("file", nargs="?")
+    ap.set_defaults(run=agenda_push)
+    ash = ag.add_parser("show")
+    ash.add_argument("--from", dest="frm", metavar="YYYY-MM-DD")
+    ash.add_argument("--to", metavar="YYYY-MM-DD")
+    ash.add_argument("--json", action="store_true")
+    ash.set_defaults(run=agenda_show)
+    at = ag.add_parser("today")
+    at.add_argument("--date", metavar="YYYY-MM-DD")
+    at.add_argument("--json", action="store_true")
+    at.set_defaults(run=agenda_today)
+    ah = ag.add_parser("history")
+    ah.add_argument("--from", dest="frm", metavar="YYYY-MM-DD")
+    ah.add_argument("--to", metavar="YYYY-MM-DD")
+    ah.add_argument("--json", action="store_true")
+    ah.set_defaults(run=agenda_history)
+
+    lim = sub.add_parser("limits").add_subparsers(dest="limits_cmd", required=True)
+    ls = lim.add_parser("show")
+    ls.add_argument("--json", action="store_true")
+    ls.set_defaults(run=limits_show)
+    lset = lim.add_parser("set", help="owner only")
+    lset.add_argument("name", choices=sorted(LIMIT_NAMES))
+    lset.add_argument("--meters", type=int, required=True)
+    lset.add_argument("--until", required=True, metavar="YYYY-MM-DD")
+    lset.add_argument("--note")
+    lset.set_defaults(run=limits_set)
+
+    run = sub.add_parser("run").add_subparsers(dest="run_cmd", required=True)
+    ra = run.add_parser("add")
+    ra.add_argument("date", metavar="DATE")
+    ra.add_argument("type", metavar="TYPE", choices=RUN_TYPES)
+    ra.add_argument("--duration-min", type=int)
+    ra.add_argument("--distance-m", type=int)
+    ra.add_argument("--max-distance-m", type=int)
+    ra.add_argument("--hr", metavar="LOW-HIGH")
+    ra.add_argument("--pace", metavar="M:SS-M:SS")
+    ra.add_argument("--note")
+    ra.add_argument("--id")
+    req = ra.add_mutually_exclusive_group()
+    req.add_argument("--required", dest="required", action="store_true", default=False)
+    req.add_argument("--optional", dest="required", action="store_false")
+    ra.add_argument("--dry-run", action="store_true")
+    ra.set_defaults(run=run_add)
+    return p
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        out = args.run(args)
+    except CliError as err:
+        print(f"wtfo: {err}", file=sys.stderr)
+        return 1
+    if isinstance(out, str):
+        print(out)
+    else:
+        json.dump(out, sys.stdout, indent=2, ensure_ascii=False)
+        print()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
