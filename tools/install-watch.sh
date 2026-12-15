@@ -39,6 +39,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A key generated for this run can never match an app already on the watch: replacing that file would make the watch
+# drop its saved weights and history. Refuse unless the person removed the file on purpose.
+if [ "$had_key" = 0 ] && [ "$(python3 tools/wtfo_profile.py get signing_key.source)" = generate ] && echo "$listing" | grep -q "$PRG"; then
+  fail "$REMOTE is already on the watch, and profile $NAME has no signing key here yet." \
+    "A freshly generated key would replace it with a different app and the watch would drop its saved weights and history." \
+    "Use the checkout and profile that installed it, or remove $PRG from the watch first if you mean to replace it."
+fi
+
 mise run build
 [ -s "$LOCAL" ] || fail "the build left no $LOCAL."
 SIZE=$(wc -c < "$LOCAL" | tr -d ' ')
