@@ -86,6 +86,10 @@ run = "python3 tools/build_program.py --profile author --sessions-only --out bac
 description = "Compile the active profile's program into the step lists the watch embeds, and write its manifest"
 run = "python3 tools/build_program.py"
 
+[tasks.sheet]
+description = "Render the active profile's program as one printable page, build/sheet.html (current loads from `wtfo context` when WTFO_URL is set)"
+run = "python3 tools/build_sheet.py"
+
 [tasks.agenda]
 description = "Build a dated agenda from the profile's week_template.json: mise run agenda <Monday YYYY-MM-DD> <weeks>"
 run = 'python3 tools/build_agenda.py "$usage_start" "$usage_weeks"'
