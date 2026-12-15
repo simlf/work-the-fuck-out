@@ -13,7 +13,7 @@ REMOTE=/GARMIN/Apps/$PRG
 LOCAL=build/muscu.prg
 fail() { echo "error: $1" >&2; shift; for line in "$@"; do echo "  $line" >&2; done; exit 1; }
 
-command -v mtp-rs >/dev/null 2>&1 || fail "mtp-rs is not installed." "Run: mise install   (mise.toml installs it with the cargo backend, crate mtp-rs-cli)"
+command -v mtp-rs >/dev/null 2>&1 || fail "mtp-rs is not installed." "Run: mise install   (mise.toml installs a prebuilt mtp-rs release)"
 
 # Garmin Express and Garmin Connect hold the USB connection to the watch; MTP cannot open it while they run.
 if running=$(pgrep -il "garmin express|garmin connect") && [ -n "$running" ]; then
@@ -57,5 +57,5 @@ Installed $PRG ($SIZE bytes, read back and verified).
 Next, on the watch side:
   1. Unplug the cable. The watch reloads the app by itself.
   2. If $APP_NAME was running, close it and open it again.
-  3. Saved weights and history stay: the app id and signing key are unchanged.
+  3. Saved weights and history stay only if the watch already had this profile's app (same app id and signing key).
 DONE

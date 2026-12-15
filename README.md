@@ -42,7 +42,7 @@ OrbStack or another Docker, `openssl`, the FR965 device files from the Garmin SD
 Connect IQ SDK for the simulator.
 
 ```sh
-mise run setup    # mise install (node 22, python 3.12, sops, age), Docker check, compile image, backend deps, git hooks, signing key
+mise run setup    # mise install (node 22, python 3.12, sops, age, mtp-rs), Docker check, compile image, backend deps, git hooks, signing key
 mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and device files, Mac SDK
 mise tasks        # every task with its description
 ```
@@ -312,13 +312,13 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 
 ## Install on the watch
 
-By cable, from the Mac (Docker/OrbStack running, a cargo toolchain for `mise install`):
+By cable, from the Mac (Docker/OrbStack running):
 
 ```sh
 mise run watch:install
 ```
 
-It quits early, before the slow build, when Garmin Express or Garmin Connect is running (they hold the USB connection) or no watch answers. Otherwise it builds for the profile's watch (`mise run build`, which generates the signing key into `.keys/` on first run, or decrypts the author's), pushes `build/muscu.prg` to `/GARMIN/Apps/muscu.prg` with `mtp-rs put --replace --verify`, lists the folder back and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (cargo backend, crate `mtp-rs-cli`).
+It quits early, before the slow build, when Garmin Express or Garmin Connect is running (they hold the USB connection) or no watch answers. Otherwise it builds for the profile's watch (`mise run build`, which generates the signing key into `.keys/` on first run, or decrypts the author's), pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for both shipped profiles) with `mtp-rs put --replace --verify`, lists the folder back and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
 
 Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, then `mtp-rs put build/muscu.prg /GARMIN/Apps/muscu.prg --replace --verify` (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
 

@@ -10,8 +10,8 @@ python = "3.12"
 # whose signing_key.source is "sops" (the author's).
 sops = "3.13.3"
 age = "1.4.0"
-# Pushes the watch build over USB (MTP) for `mise run watch:install`; compiled from source, so it needs cargo (rustup or brew install rust).
-"cargo:mtp-rs-cli" = "0.13.3"
+# Pushes the watch build over USB (MTP) for `mise run watch:install`; a prebuilt release binary, no Rust toolchain needed.
+"github:vdavid/mtp-rs" = { version = "0.13.3", version_prefix = "mtp-rs-cli-v" }
 
 [env]
 # The profile (folder under profiles/) every tool, the lab and the watch build read. Override it in mise.local.toml:
