@@ -10,6 +10,8 @@ python = "3.12"
 # whose signing_key.source is "sops" (the author's).
 sops = "3.13.3"
 age = "1.4.0"
+# Pushes the watch build over USB (MTP) for `mise run watch:install`; compiled from source, so it needs cargo (rustup or brew install rust).
+"cargo:mtp-rs-cli" = "0.13.3"
 
 [env]
 # The profile (folder under profiles/) every tool, the lab and the watch build read. Override it in mise.local.toml:
@@ -23,6 +25,10 @@ WRANGLER_SEND_METRICS = "false"
 description = "Compile the watch app to build/muscu.prg (Docker)"
 depends = ["program", "key"]
 run = "tools/ciq.sh watch/monkey.jungle build/muscu.prg -w"
+
+[tasks."watch:install"]
+description = "Build for the profile's watch and push it over USB to /GARMIN/Apps (quit Garmin Express and Connect, plug the watch in)"
+run = "tools/install-watch.sh"
 
 [tasks.demo]
 description = "Build build/muscu-demo.prg: autopilot walks through the screens in the simulator"

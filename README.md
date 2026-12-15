@@ -47,7 +47,7 @@ mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and de
 mise tasks        # every task with its description
 ```
 
-Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
 
 ```sh
 mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
@@ -312,24 +312,15 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 
 ## Install on the watch
 
-By cable, from the Mac (Garmin Forerunner 965, Docker/OrbStack running):
+By cable, from the Mac (Docker/OrbStack running, a cargo toolchain for `mise install`):
 
-1. `mise run build` compiles the active profile's program and the app (generates its signing key into `.keys/` on first run, or decrypts the author's); it writes `build/muscu.prg`.
-2. Quit Garmin Express and Garmin Connect (they grab the USB connection). Plug the watch in.
-3. Open OpenMTP (the watch is MTP, Finder cannot see it).
-4. Copy `build/muscu.prg` into `GARMIN/Apps` on the watch, replacing the old `muscu.prg`.
-5. Eject in OpenMTP, unplug. The watch reloads the app; it is called "Muscu". Close and reopen it if it was running.
+```sh
+mise run watch:install
+```
 
-Command-line alternative to OpenMTP (verified 2026-12-06): `mtp-rs`, a small Rust CLI.
+It quits early, before the slow build, when Garmin Express or Garmin Connect is running (they hold the USB connection) or no watch answers. Otherwise it builds for the profile's watch (`mise run build`, which generates the signing key into `.keys/` on first run, or decrypts the author's), pushes `build/muscu.prg` to `/GARMIN/Apps/muscu.prg` with `mtp-rs put --replace --verify`, lists the folder back and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (cargo backend, crate `mtp-rs-cli`).
 
-1. Install it once with `cargo install mtp-rs-cli` (the binary is `mtp-rs`).
-2. Quit OpenMTP, Garmin Express and Garmin Connect first: only one program can hold the MTP connection.
-3. With the watch plugged in, push the build (mind the case: `/GARMIN/Apps`):
-   `mtp-rs put build/muscu.prg /GARMIN/Apps/muscu.prg --replace --verify`
-4. Check with `mtp-rs ls /GARMIN/Apps`, then unplug.
-
-Why not the other tools: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders,
-and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked.
+Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, then `mtp-rs put build/muscu.prg /GARMIN/Apps/muscu.prg --replace --verify` (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
 
 Saved weights and history survive an update as long as the build is signed with the same key
 (`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
