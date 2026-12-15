@@ -462,7 +462,7 @@ def run_add(args):
     items = merge_run_into_day(existing, item, args.date)
     payload = {"days": [{"date": args.date, "items": items}]}
     if args.dry_run:
-        return {"dry_run": True, "profile": profile_name, **payload}
+        return {"dry_run": True, **payload}
     request("PUT", "/v1/agenda", payload)
     return {"date": args.date, "added": items[-1], "items": len(items)}
 

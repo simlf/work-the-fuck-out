@@ -68,7 +68,11 @@ class AuthorProfileTest(unittest.TestCase):
                             "--output", str(enc), str(plain)], check=True, capture_output=True)
             work = tmp / "work"
             work.mkdir()
-            res = self.make_key(work, enc, {"SOPS_AGE_KEY_FILE": str(age_key)})
+            # A scratch HOME and config folder, so sops never opens the real user's default age key file.
+            home = tmp / "home"
+            home.mkdir()
+            res = self.make_key(work, enc, {"SOPS_AGE_KEY_FILE": str(age_key), "HOME": str(home),
+                                            "XDG_CONFIG_HOME": str(home / ".config")})
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertEqual((work / ".keys" / "author.der").read_bytes(), secret)
             self.assertNotIn(secret[:16].hex(), res.stdout + res.stderr)
