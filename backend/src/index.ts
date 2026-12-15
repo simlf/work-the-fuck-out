@@ -821,7 +821,7 @@ app.get("/v1/today", ANY, async (c) => {
 
 // ---- runs: what was actually done (runs and other cardio), matched to the agenda -----------
 // Strength sessions stay in /v1/workouts. A run or cardio record carries the local calendar date it STARTED on
-// (Europe/Paris): the watch sends its own, an ingestion job may send the epoch and let the backend derive it.
+// (the configured time zone): the watch sends its own, an ingestion job may send the epoch and let the backend derive it.
 
 const RUN_SOURCES = ["garmin", "watch", "manual"] as const;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;

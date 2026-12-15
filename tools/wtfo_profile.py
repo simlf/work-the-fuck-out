@@ -7,13 +7,14 @@
     profiles/NAME/agendas/          dated agendas built from the template (optional)
 
 The active profile is named by WTFO_PROFILE (set in mise.local.toml; mise.toml defaults it to `starter`).
-Shell scripts read a setting with: python3 tools/wtfo_wtfo_profile.py get <key>   (dotted keys, e.g. signing_key.source)
+Shell scripts read a setting with: python3 tools/wtfo_profile.py get <key>   (dotted keys, e.g. signing_key.source)
 """
 import json
 import os
 import re
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILES = ROOT / "profiles"
@@ -47,6 +48,10 @@ class Profile:
             raise ProfileError("app_id must be 32 lowercase hex characters")
         if self.settings["signing_key"].get("source") not in ("generate", "sops"):
             raise ProfileError("signing_key.source must be 'generate' or 'sops'")
+        try:
+            ZoneInfo(str(self.settings["timezone"]))
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ProfileError(f"timezone '{self.settings['timezone']}' is not an IANA time zone name (e.g. Europe/Paris)")
         if not self.settings["watch_models"]:
             raise ProfileError("watch_models must list at least one Connect IQ device id (e.g. fr965)")
 

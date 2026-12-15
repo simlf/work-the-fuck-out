@@ -402,6 +402,13 @@ class CloudflareAccessHeaders(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertNotIn("very-secret-service-token", out + err)
 
+    def test_plan_push_says_which_profile_it_sends(self):
+        # A shell without mise falls back to the starter: the result must name the profile so nobody pushes the wrong one.
+        for name in ("author", "starter"):
+            code, out, err = wtfo("plan", "push", "--dry-run", env={"WTFO_PROFILE": name})
+            self.assertEqual(code, 0, err)
+            self.assertEqual(json.loads(out)["profile"], name)
+
     def test_config_reads_the_encrypted_file_when_the_environment_is_empty(self):
         secrets = {"url": "https://wtfo.example/", "agent_token": "tok", "cf_access_client_id": "id.access",
                    "cf_access_client_secret": "sec"}

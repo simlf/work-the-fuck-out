@@ -6,7 +6,8 @@
 [tools]
 node = "22"
 python = "3.12"
-# sops + age: only for the wtfo CLI's optional encrypted secrets file (secrets/wtfo.enc.yaml).
+# sops + age: decrypt the wtfo CLI's optional secrets file (secrets/wtfo.enc.yaml) and the signing key of a profile
+# whose signing_key.source is "sops" (the author's).
 sops = "3.13.3"
 age = "1.4.0"
 
@@ -109,7 +110,7 @@ run = "python3 tools/wtfo_profile.py get name app_id app_name watch_models timez
 description = "Deploy the Worker to Cloudflare with the active profile's timezone (needs wrangler login and a D1 database id in backend/wrangler.jsonc)"
 depends = ["backend-deps"]
 dir = "backend"
-run = 'npx wrangler deploy --var "TIMEZONE:$(python3 ../tools/wtfo_profile.py get timezone)"'
+run = 'TZ_NAME=$(python3 ../tools/wtfo_profile.py get timezone) && npx wrangler deploy --var "TIMEZONE:$TZ_NAME"'
 
 [tasks.image]
 description = "Build the Docker images (Connect IQ compiler)"

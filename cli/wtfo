@@ -18,7 +18,8 @@ Commands:
   wtfo plan show                    current plan version, sessions, rotation
   wtfo plan source                  program + loads of the current plan
   wtfo plan push [--program F] [--loads F] [--note TEXT] [--rotation A,B,C] [--dry-run]
-                                    compile the program and upload it as a new version
+                                    compile the program and upload it as a new version; without --program/--loads
+                                    it sends the profile named by WTFO_PROFILE (default starter) and prints it
   wtfo session ID                   compiled session as the watch receives it
   wtfo workouts [--since YYYY-MM-DD] [--limit N]
   wtfo exercises                    progress per exercise
@@ -145,13 +146,13 @@ def load_json(path):
 
 def plan_push(args):
     if args.program and args.loads:
-        program_path, loads_path = args.program, args.loads
+        program_path, loads_path, profile_name = args.program, args.loads, None
     else:
         try:
             prof = load_profile()
         except ProfileError as err:
             raise CliError(str(err))
-        program_path, loads_path = args.program or prof.program, args.loads or prof.loads
+        program_path, loads_path, profile_name = args.program or prof.program, args.loads or prof.loads, prof.name
     program, loads = load_json(program_path), load_json(loads_path)
     try:
         compiled = compile_program(program, loads)
@@ -160,11 +161,11 @@ def plan_push(args):
     sessions = {s["id"]: s for s, _ in compiled}
     summary = [{"id": s["id"], "name": s["name"], "steps": len(s["steps"]), "est_min": round(m)} for s, m in compiled]
     if args.dry_run:
-        return {"dry_run": True, "sessions": summary}
+        return {"dry_run": True, "profile": profile_name, "sessions": summary}
     payload = {"source": program, "loads": loads, "sessions": sessions, "note": args.note,
                "rotation": args.rotation.split(",")}
     res = request("PUT", "/v1/plan", payload)
-    return {"version": res["version"], "sessions": summary}
+    return {"version": res["version"], "profile": profile_name, "sessions": summary}
 
 
 def health_set(args):
@@ -461,7 +462,7 @@ def run_add(args):
     items = merge_run_into_day(existing, item, args.date)
     payload = {"days": [{"date": args.date, "items": items}]}
     if args.dry_run:
-        return {"dry_run": True, **payload}
+        return {"dry_run": True, "profile": profile_name, **payload}
     request("PUT", "/v1/agenda", payload)
     return {"date": args.date, "added": items[-1], "items": len(items)}
 

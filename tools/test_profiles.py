@@ -1,11 +1,12 @@
 """Tests for profiles: the author's settings, the starter's scrubbing, profile:new, the signing key rule.
 
-Intent: profile-config part of the public makeover plan (author keeps app id 08ea8c95..., starter has no personal
-numbers and no new exercise, profile:new copies the starter with a fresh app id, an author build never generates a key).
+Rules: the author keeps app id 08ea8c95... and never generates a signing key (it decrypts the SOPS one); the starter has
+no personal numbers and no exercise the author's program lacks; profile:new copies the starter with a fresh app id.
 """
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -38,16 +39,53 @@ class AuthorProfileTest(unittest.TestCase):
         self.assertEqual(author.get("timezone"), "Europe/Paris")
         self.assertEqual(author.get("watch_models"), ["fr965"])
 
+    def make_key(self, tmp, sops_file, extra_env=None):
+        """Run make-key.sh for the author profile in a scratch copy of tools/ and profiles/, never in the checkout."""
+        shutil.copytree(ROOT / "tools", tmp / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT / "profiles", tmp / "profiles")
+        env = {**os.environ, "WTFO_PROFILE": "author", "WTFO_KEY_SOPS_FILE": str(sops_file), **(extra_env or {})}
+        return subprocess.run(["sh", str(tmp / "tools" / "make-key.sh")], env=env, capture_output=True, text=True)
+
     def test_the_author_build_refuses_to_generate_a_key(self):
-        key = ROOT / ".keys" / "author.der"
-        if key.exists():
-            self.skipTest("a real author key is present in .keys/")
         with tempfile.TemporaryDirectory() as tmp:
-            env = {**os.environ, "WTFO_PROFILE": "author", "WTFO_KEY_SOPS_FILE": f"{tmp}/missing.enc"}
-            res = subprocess.run(["sh", str(ROOT / "tools" / "make-key.sh")], env=env, capture_output=True, text=True)
-        self.assertEqual(res.returncode, 1)
-        self.assertIn("does not exist", res.stderr)
-        self.assertFalse(key.exists())
+            res = self.make_key(Path(tmp), Path(tmp) / "missing.enc")
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("does not exist", res.stderr)
+            self.assertFalse((Path(tmp) / ".keys").exists())
+
+    @unittest.skipUnless(shutil.which("sops") and shutil.which("age-keygen"), "needs sops and age (mise install)")
+    def test_the_author_build_decrypts_the_sops_key_without_printing_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            age_key = tmp / "age.txt"
+            subprocess.run(["age-keygen", "-o", str(age_key)], check=True, capture_output=True)
+            recipient = next(l.split()[-1] for l in subprocess.run(["age-keygen", "-y", str(age_key)], check=True, capture_output=True, text=True).stdout.splitlines())
+            secret = bytes(range(256)) * 4
+            plain = tmp / "key.der"
+            plain.write_bytes(secret)
+            enc = tmp / "key.der.enc"
+            subprocess.run(["sops", "--encrypt", "--age", recipient, "--input-type", "binary", "--output-type", "binary",
+                            "--output", str(enc), str(plain)], check=True, capture_output=True)
+            work = tmp / "work"
+            work.mkdir()
+            res = self.make_key(work, enc, {"SOPS_AGE_KEY_FILE": str(age_key)})
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual((work / ".keys" / "author.der").read_bytes(), secret)
+            self.assertNotIn(secret[:16].hex(), res.stdout + res.stderr)
+
+    def test_a_timezone_that_does_not_exist_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(PROFILES / "author", Path(tmp) / "author")
+            settings = Path(tmp) / "author" / "settings.json"
+            settings.write_text(settings.read_text().replace("Europe/Paris", "Mars/Olympus"))
+            import wtfo_profile
+            original = wtfo_profile.PROFILES
+            wtfo_profile.PROFILES = Path(tmp)
+            try:
+                with self.assertRaisesRegex(ProfileError, "IANA"):
+                    Profile("author")
+            finally:
+                wtfo_profile.PROFILES = original
 
 
 class StarterProfileTest(unittest.TestCase):
@@ -59,12 +97,17 @@ class StarterProfileTest(unittest.TestCase):
         self.assertNotEqual(self.starter.get("app_id"), AUTHOR_APP_ID)
         self.assertEqual(self.starter.get("signing_key.source"), "generate")
 
-    def test_compiles_and_has_exactly_the_exercises_of_the_author_program(self):
-        # d:wotf-science-backed: the starter adds no exercise choice the author's cited program does not have.
+    def test_compiles_and_has_no_exercise_the_author_program_lacks(self):
+        # The starter adds no exercise choice the author's cited program does not have.
         program = json.loads(self.starter.program.read_text())
         compiled = compile_program(program, json.loads(self.starter.loads.read_text()))
         self.assertEqual([s["id"] for s, _ in compiled], ["A", "B", "C", "S1", "S2"])
-        self.assertEqual(exercise_names(program), exercise_names(json.loads(self.author.program.read_text())))
+        self.assertLessEqual(exercise_names(program), exercise_names(json.loads(self.author.program.read_text())))
+
+    def test_keeps_the_studies_and_the_unverified_list_behind_the_b2_order(self):
+        notes = " ".join(json.loads(self.starter.program.read_text())["notes_for_agent"])
+        self.assertIn("Myraunet 2025", notes)
+        self.assertIn("Unverified:", notes)
 
     def test_loads_keep_the_steps_and_drop_the_personal_start_weights(self):
         loads = json.loads(self.starter.loads.read_text())
