@@ -7,7 +7,11 @@ import json
 import unittest
 from pathlib import Path
 
-from build_sheet import render, fmt_dur
+import os
+import stat
+import tempfile
+
+from build_sheet import render, fmt_dur, live_loads
 
 AUTHOR = Path(__file__).resolve().parent.parent / "profiles" / "author"
 PROGRAM = json.loads((AUTHOR / "program.json").read_text())
@@ -67,8 +71,67 @@ class SheetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "'Squat' missing from loads"):
             render(PROGRAM, broken)
 
+    def test_alternatives_keep_the_per_side_of_the_program(self):
+        # B2 Squat bulgare is per side; its alternative "Fentes marchees halteres" inherits it, "Presse a cuisses" too.
+        html = page()
+        self.assertIn("Fentes marchees halteres · 6-8 reps par côté", html)
+
+    def test_general_warmup_shows_reps_durations_and_label(self):
+        html = page()
+        self.assertIn("Echauffement general (2 tours)", html)
+        self.assertIn("Corde a sauter (ou shadow boxing) · 30 s", html)
+        self.assertIn("World&#x27;s greatest stretch · 4 reps par côté", html)
+
+    def test_unknown_block_type_is_an_error(self):
+        program = json.loads(json.dumps(PROGRAM))
+        program["sessions"][0]["blocks"][0]["type"] = "circuit"
+        with self.assertRaisesRegex(ValueError, "unknown type 'circuit'"):
+            render(program, LOADS)
+
+    def test_print_rules(self):
+        html = page()
+        self.assertIn("@page{size:A4", html)
+        self.assertIn(".bonus{break-before:page}", html)
+        self.assertIn(".session{break-before:page}", html)
+        self.assertEqual(html.count("class='bonus'"), 1)
+        self.assertLess(html.index("class='bonus'"), html.index("Séances optionnelles"))
+
     def test_durations(self):
         self.assertEqual([fmt_dur(s) for s in (45, 60, 75, 120)], ["45 s", "1 min", "1 min 15 s", "2 min"])
+
+
+def stub(body):
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "wtfo")
+    with open(path, "w") as f:
+        f.write(body)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    return path
+
+
+ENV = {"WTFO_URL": "https://example.invalid"}
+
+
+class LiveLoadsTest(unittest.TestCase):
+    def test_unset_url_reads_nothing(self):
+        self.assertEqual(live_loads(stub("raise SystemExit(9)"), {}), ({}, None))
+
+    def test_reads_last_weight_per_exercise_key(self):
+        reply = {"exercises": [{"exercise": "A.squat", "last_weight": 85}, {"exercise": "A.x", "last_weight": None}]}
+        path = stub(f"import json\nprint(json.dumps({reply!r}))")
+        self.assertEqual(live_loads(path, ENV), ({"A.squat": 85}, None))
+
+    def test_failure_warns_with_wtfo_message_and_no_paths(self):
+        path = stub("import sys\nsys.stderr.write('error: set WTFO_URL and WTFO_TOKEN\\n')\nsys.exit(1)")
+        loads, warning = live_loads(path, ENV)
+        self.assertEqual(loads, {})
+        self.assertIn("error: set WTFO_URL and WTFO_TOKEN", warning)
+        self.assertNotIn(path, warning)
+
+    def test_reply_that_is_not_an_object_falls_back(self):
+        loads, warning = live_loads(stub("print('[1, 2]')"), ENV)
+        self.assertEqual(loads, {})
+        self.assertIn("unexpected reply", warning)
 
 
 if __name__ == "__main__":

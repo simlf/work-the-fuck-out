@@ -5,7 +5,7 @@ description: Generate the printable workout sheet (build/sheet.html) from the ac
 
 # Workout sheet
 
-`mise run sheet` renders the active profile (`WTFO_PROFILE`, default `starter`) into `build/sheet.html`: every session with warm-up, blocks, supersets, sets x reps, RIR, transition and rest times, ramp-up sets, alternatives and loads. The page opens in a browser and prints to A4.
+`mise run sheet` renders the active profile (`WTFO_PROFILE`, default `starter`) into `build/sheet.html`: every session with warm-up, blocks, supersets, sets x reps, RIR, transition and rest times, ramp-up sets, alternatives and loads. The page opens in a browser and prints (A4, one session per page).
 
 ## When to regenerate
 

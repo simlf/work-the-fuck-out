@@ -2,7 +2,7 @@
 """Render the active profile's training program as one printable HTML page (standard library only).
 
 Reads  profiles/<profile>/program.json + loads.json (profile: --profile or WTFO_PROFILE)
-Writes build/sheet.html (--out to change), a page that opens in a browser and prints to A4.
+Writes build/sheet.html (--out to change), a page that opens in a browser and prints (A4 pages, one session each).
 
 Shows every session: warm-up, blocks (straight or superset), sets x reps, RIR on the last set,
 transition and rest times, ramp-up sets, alternatives and start loads.
@@ -93,16 +93,26 @@ def load_text(spec, current, L):
     return f"{text} · {L['step']} {fmt_num(inc)} {L['kg']}"
 
 
-def live_loads(url_env=os.environ):
-    """Last logged weight per compiled exercise key from `wtfo context`, or {} when unavailable."""
-    if not url_env.get("WTFO_URL"):
+def live_loads(wtfo=WTFO, env=os.environ):
+    """(last logged weight per compiled exercise key from `wtfo context`, warning).
+
+    Returns ({}, None) when WTFO_URL is unset and ({}, warning) when the call or its reply is unusable,
+    so the page falls back to the profile's start loads.
+    """
+    if not env.get("WTFO_URL"):
         return {}, None
     try:
-        out = subprocess.run([sys.executable, str(WTFO), "context"], capture_output=True, text=True, timeout=60, check=True).stdout
-        data = json.loads(out)
-        return {e["exercise"]: e["last_weight"] for e in data.get("exercises", []) if e.get("last_weight") is not None}, None
-    except (OSError, ValueError, subprocess.SubprocessError) as err:
-        return {}, f"wtfo context failed, showing start loads ({err})"
+        proc = subprocess.run([sys.executable, str(wtfo), "context"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        return {}, f"wtfo context could not run ({type(err).__name__}), showing start loads"
+    if proc.returncode != 0:
+        lines = proc.stderr.strip().splitlines()
+        return {}, f"wtfo context failed: {lines[-1] if lines else 'exit ' + str(proc.returncode)}; showing start loads"
+    try:
+        exercises = json.loads(proc.stdout)["exercises"]
+        return {e["exercise"]: e["last_weight"] for e in exercises if e.get("last_weight") is not None}, None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}, "wtfo context gave an unexpected reply; showing start loads"
 
 
 def esc(x):
@@ -144,7 +154,8 @@ def exercise_html(sid, ex, loads, current, L):
             bits = [esc(alt["name"])]
             rt2 = reps_text(merged, L)
             if rt2:
-                bits.append(f"{esc(rt2)} {'' if 'hold_s' in merged else L['reps']}".strip())
+                side = f" {L['per_side']}" if alt.get("per_side", ex.get("per_side")) else ""
+                bits.append(f"{esc(rt2)} {'' if 'hold_s' in merged else L['reps']}".strip() + side)
             lt = load_text(alt, current.get(f"{key}~{slug(alt['name'])}"), L)
             if lt:
                 bits.append(esc(lt))
@@ -171,9 +182,11 @@ def warmup_list(steps, L):
     return f"<ul class='warm'>{''.join(items)}</ul>"
 
 
-def block_html(sess, blk, loads, current, L):
+def block_html(sid, blk, loads, current, L):
     exs = blk["exercises"]
     sets = blk.get("sets") or exs[0].get("sets")
+    if blk["type"] not in ("straight", "superset"):
+        raise ValueError(f"block {blk['id']}: unknown type '{blk['type']}' (straight or superset)")
     sup = blk["type"] == "superset"
     head = [f"<b>{esc(blk['id'])}</b>", L["superset"] if sup else L["straight"]]
     if sets:
@@ -187,7 +200,7 @@ def block_html(sess, blk, loads, current, L):
     rest = blk.get("rest_after_round_s") or exs[-1].get("rest_after_round_s")
     if rest:
         times.append(f"{L['rest']}: {fmt_dur(rest)}")
-    body = "".join(exercise_html(sess["id"], e, loads, current, L) for e in exs)
+    body = "".join(exercise_html(sid, e, loads, current, L) for e in exs)
     return (
         f"<section class='block {'sup' if sup else ''}'><div class='bhead'>{' · '.join(head)}"
         + (f"<span class='times'>{' · '.join(times)}</span>" if times else "")
@@ -195,18 +208,18 @@ def block_html(sess, blk, loads, current, L):
     )
 
 
-def session_html(sess, general, loads, current, L, bonus=False):
+def session_html(sess, general, loads, current, L):
     out = [f"<article class='session'><h2><span class='sid'>{esc(sess['id'])}</span> {esc(sess['name'])}</h2>"]
     if sess.get("target_min"):
         out.append(f"<p class='sub'>{L['target']}: {sess['target_min']} {L['min']}</p>")
     if general and "warmup_specific" in sess:
-        out.append(f"<h3>{L['warmup']}</h3><p class='sub'>{esc(general['label'])}: "
-                   + ", ".join(esc(s['name']) for s in general["steps"]) + "</p>")
+        out.append(f"<h3>{L['warmup']}</h3><p class='sub'>{esc(general['label'])}</p>"
+                   + warmup_list(general["steps"], L))
         out.append(f"<p class='sub'>{L['specific']}</p>" + warmup_list(sess["warmup_specific"]["steps"], L))
     elif sess.get("warmup"):
         out.append(f"<h3>{L['warmup']}</h3>" + warmup_list(sess["warmup"], L))
     for blk in sess["blocks"]:
-        out.append(block_html(sess, blk, loads, current, L))
+        out.append(block_html(sess["id"], blk, loads, current, L))
     out.append("</article>")
     return "".join(out)
 
@@ -221,13 +234,14 @@ h1{margin:0 0 4px}h2{margin:28px 0 4px;border-bottom:2px solid var(--accent);pad
 .block{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;break-inside:avoid}
 .block.sup{border-left-color:var(--accent)}.bhead{color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}.times{margin-left:auto}
 .ex{padding:6px 0;border-top:1px dashed var(--line)}.ex:first-of-type{border-top:0}.name{font-weight:600}
-.ramp,.notes,.alts{color:var(--muted);font-size:13px}.alts ul{margin:2px 0;padding-left:18px}
-@media print{body{max-width:none;padding:0;font-size:11px;--bg:#fff;--fg:#000;--card:#fff;--muted:#444}.session{break-before:page}.session:first-of-type{break-before:auto}}
+.ramp,.notes,.alts{color:var(--muted);font-size:.87em}.alts ul{margin:2px 0;padding-left:18px}
+@page{size:A4;margin:12mm}
+@media print{body{max-width:none;padding:0;font-size:11px;--bg:#fff;--fg:#000;--card:#fff;--muted:#444}.session{break-before:page}.session:first-of-type{break-before:auto}.bonus{break-before:page}.bonus .session{break-before:auto}.bonus .session+.session{break-before:page}}
 """
 
 
-def render(program, loads, current=None, locale=None, profile_name="", note=None):
-    L = LABELS.get(locale or program.get("locale", "en"), LABELS["en"])
+def render(program, loads, current=None, profile_name=""):
+    L = LABELS.get(program.get("locale", "en"), LABELS["en"])
     current = current or {}
     general = program.get("warmup", {}).get("general")
     body = [f"<h1>{esc(program['program'])}</h1>"]
@@ -244,13 +258,14 @@ def render(program, loads, current=None, locale=None, profile_name="", note=None
         body.append(session_html(sess, general, loads, current, L))
     bonus = program.get("bonus_sessions")
     if bonus:
-        body.append(f"<h2>{L['bonus']}</h2>")
+        body.append(f"<div class='bonus'><h2>{L['bonus']}</h2>")
         body.extend(f"<p class='sub'>{esc(r)}</p>" for r in bonus.get("rules", []))
         for sess in bonus["sessions"]:
-            body.append(session_html(sess, None, loads, current, L, bonus=True))
+            body.append(session_html(sess, None, loads, current, L))
+        body.append("</div>")
     src = L["load_live"] if current else L["load_start"]
     body.append(f"<p class='foot'>{L['generated']} “{esc(profile_name)}” · {L['load_source']}: {src}"
-                + (f" · {esc(note)}" if note else "") + "</p>")
+                + "</p>")
     lang = "fr" if L is LABELS["fr"] else "en"
     return (f"<!doctype html><html lang='{lang}'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{esc(program['program'])}</title><style>{STYLE}</style><body>{''.join(body)}</body></html>\n")
@@ -266,7 +281,7 @@ def main(argv):
         program = json.loads(prof.program.read_text())
         loads = json.loads(prof.loads.read_text())
         current, note = live_loads()
-        page = render(program, loads, current, profile_name=prof.name, note=note)
+        page = render(program, loads, current, profile_name=prof.name)
     except (ProfileError, OSError, ValueError, KeyError) as err:
         sys.exit(f"error: {err}")
     out = Path(args.out)
