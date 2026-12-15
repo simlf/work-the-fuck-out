@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the active profile's watch app and push it to a connected Garmin watch over USB (MTP, with mtp-rs).
 #   tools/install-watch.sh            (or: mise run watch:install)
-# Order matters: the cheap checks (Garmin apps closed, watch connected) run before the Docker build, so a missing
+# Order matters: the cheap checks (Garmin apps closed, watch connected, no new key replacing an app there) run before the Docker build, so a missing
 # cable costs seconds. Only the push writes to the watch.
 set -e
 cd "$(dirname "$0")/.."
