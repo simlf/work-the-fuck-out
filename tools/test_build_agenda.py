@@ -11,8 +11,10 @@ from pathlib import Path
 from build_agenda import build_agenda, render
 
 ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE = json.loads((ROOT / "program" / "week_template.json").read_text())
-COMMITTED = ROOT / "program" / "agenda_2026-12-07.json"
+# The fixture is the author's profile, whatever profile is active.
+AUTHOR = ROOT / "profiles" / "author"
+TEMPLATE = json.loads((AUTHOR / "week_template.json").read_text())
+COMMITTED = AUTHOR / "agendas" / "agenda_2026-12-07.json"
 START = datetime.date(2026, 12, 7)
 
 

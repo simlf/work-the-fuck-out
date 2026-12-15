@@ -1,0 +1,11 @@
+{
+  "_doc": "Settings of this profile. Everything the tools, the watch build and the Worker take from a person lives here or next to it (program.json, loads.json, week_template.json, agendas/). Copy a profile with `mise run profile:new NAME`; select one with WTFO_PROFILE in mise.local.toml.",
+  "app_id": "08ea8c954f8c4112bc950e5ac2c82347",
+  "app_name": "Muscu",
+  "watch_models": ["fr965"],
+  "timezone": "Europe/Paris",
+  "signing_key": {
+    "source": "sops",
+    "sops_file": "../work-the-fuck-out-private/secrets/developer_key.der.enc"
+  }
+}

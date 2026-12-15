@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Flatten the training program into one linear step list per session for the watch app.
 
-Reads  program/fullbody_abc_v2.json + program/loads.json
-Writes watch/resources/program/*.json, watch/resources/program/program.xml
-       and watch/source/generated/ProgramIndex.mc
+Reads  profiles/<profile>/program.json + loads.json + settings.json (profile: --profile or WTFO_PROFILE)
+Writes watch/resources/program/*.json, watch/resources/program/program.xml,
+       watch/source/generated/ProgramIndex.mc, watch/manifest.xml (app id, devices from the profile)
+       and watch/resources/profile/profile.xml (app name). All of these are git-ignored build outputs.
+`--sessions-only --out DIR` writes just the session JSON files, for the Worker tests' fixture.
 
 Step types (compact keys, the watch has little memory):
   w  warm-up step     n name, lbl label, r reps | d duration s, ps per side
@@ -23,15 +25,17 @@ To keep the session resource small (Connect IQ warns above 8 kB), an alternative
 it shares with the exercise it replaces: sets, rir, the reps range / hold when unchanged, and a
 zero start weight. The watch fills them in from the key when it loads the session.
 """
+import argparse
 import json
 import re
 import sys
 import unicodedata
 from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
+
+from wtfo_profile import ProfileError, load as load_profile
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "program" / "fullbody_abc_v2.json"
-LOADS = ROOT / "program" / "loads.json"
 OUT = ROOT / "watch" / "resources" / "program"
 GEN_MC = ROOT / "watch" / "source" / "generated" / "ProgramIndex.mc"
 
@@ -233,24 +237,49 @@ def compile_program(program, loads):
     return out
 
 
+MANIFEST_TEMPLATE = ROOT / "watch" / "manifest.template.xml"
+MANIFEST = ROOT / "watch" / "manifest.xml"
+PROFILE_XML = ROOT / "watch" / "resources" / "profile" / "profile.xml"
+
+
+def write_manifest(settings):
+    """watch/manifest.xml from the template: the profile's app id and devices."""
+    products = "\n".join(f"            <iq:product id={quoteattr(m)}/>" for m in settings["watch_models"])
+    text = MANIFEST_TEMPLATE.read_text().replace("@APP_ID@", settings["app_id"]).replace("@PRODUCTS@", products)
+    MANIFEST.write_text(text)
+    PROFILE_XML.parent.mkdir(parents=True, exist_ok=True)
+    PROFILE_XML.write_text(f'<strings>\n    <string id="AppName">{escape(settings["app_name"])}</string>\n</strings>\n')
+
+
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--profile", help="profile name (default: WTFO_PROFILE, else starter)")
+    ap.add_argument("--sessions-only", action="store_true", help="write only the session JSON files, into --out")
+    ap.add_argument("--out", help="output folder of the session JSON files")
+    args = ap.parse_args()
     try:
-        compiled = compile_program(json.loads(SRC.read_text()), json.loads(LOADS.read_text()))
-    except ValueError as err:
+        prof = load_profile(args.profile)
+        compiled = compile_program(json.loads(prof.program.read_text()), json.loads(prof.loads.read_text()))
+    except (ProfileError, ValueError) as err:
         sys.exit(f"error: {err}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob("*.json"):
+    out = Path(args.out) if args.out else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.json"):
         old.unlink()
 
     built = []
     for session, mins in compiled:
-        (OUT / f"s{session['id']}.json").write_text(json.dumps(session, ensure_ascii=False, separators=(",", ":")))
+        (out / f"s{session['id']}.json").write_text(json.dumps(session, ensure_ascii=False, separators=(",", ":")))
         built.append(session)
         print(f"{session['id']:>3}  {len(session['steps']):>3} steps  ~{mins:4.0f} min  {session['name']}")
+    if args.sessions_only:
+        return
 
+    write_manifest(prof.settings)
+    print(f"profile {prof.name}: app {prof.settings['app_name']} ({prof.settings['app_id']}), devices {', '.join(prof.settings['watch_models'])}")
     entries = "\n".join(f'    <jsonData id="s{s["id"]}" filename="s{s["id"]}.json"/>' for s in built)
-    (OUT / "program.xml").write_text(f"<resources>\n{entries}\n</resources>\n")
+    (out / "program.xml").write_text(f"<resources>\n{entries}\n</resources>\n")
 
     ids = ", ".join(json.dumps(s["id"]) for s in built)
     names = ", ".join(json.dumps(s["name"], ensure_ascii=False) for s in built)

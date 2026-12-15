@@ -26,7 +26,7 @@ Commands:
   wtfo health set YYYY-MM-DD [FILE] metrics JSON from FILE or stdin
   wtfo agenda push [FILE]           PUT /v1/agenda from a JSON file or stdin ({"days": [{date, items}]});
                                     replaces the listed days, any item kind the server accepts. Days before
-                                    today (Europe/Paris) are refused, run items are checked against the limits
+                                    today (the Worker's configured time zone) are refused, run items are checked against the limits
                                     (see `limits`), and the days it replaces are kept in the history
   wtfo agenda show [--from D] [--to D] [--json]
                                     dated items (default: today and the next 14 days)
@@ -60,9 +60,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_program import compile_program  # noqa: E402
+from wtfo_profile import ProfileError, load as load_profile  # noqa: E402
 
-DEFAULT_PROGRAM = ROOT / "program" / "fullbody_abc_v2.json"
-DEFAULT_LOADS = ROOT / "program" / "loads.json"
 SECRETS = Path(os.environ.get("WTFO_SECRETS_FILE") or ROOT / "secrets" / "wtfo.enc.yaml")
 
 
@@ -145,7 +144,15 @@ def load_json(path):
 
 
 def plan_push(args):
-    program, loads = load_json(args.program), load_json(args.loads)
+    if args.program and args.loads:
+        program_path, loads_path = args.program, args.loads
+    else:
+        try:
+            prof = load_profile()
+        except ProfileError as err:
+            raise CliError(str(err))
+        program_path, loads_path = args.program or prof.program, args.loads or prof.loads
+    program, loads = load_json(program_path), load_json(loads_path)
     try:
         compiled = compile_program(program, loads)
     except (ValueError, KeyError) as err:
@@ -390,7 +397,7 @@ def agenda_today(args):
     if date:
         parse_date(date, "--date")
     else:
-        # the server owns "today" (Europe/Paris); an empty read returns it as `from`
+        # the server owns "today" (its configured time zone); an empty read returns it as `from`
         date = request("GET", "/v1/agenda")["from"]
     res = request("GET", f"/v1/today{query({'date': date})}")
     if args.json:
@@ -471,8 +478,8 @@ def parser():
     plan.add_parser("show").set_defaults(run=lambda a: request("GET", "/v1/plan"))
     plan.add_parser("source").set_defaults(run=lambda a: request("GET", "/v1/plan/source"))
     push = plan.add_parser("push")
-    push.add_argument("--program", default=str(DEFAULT_PROGRAM))
-    push.add_argument("--loads", default=str(DEFAULT_LOADS))
+    push.add_argument("--program", help="program file (default: the active profile's program.json)")
+    push.add_argument("--loads", help="loads file (default: the active profile's loads.json)")
     push.add_argument("--note")
     push.add_argument("--rotation", default="A,B,C")
     push.add_argument("--dry-run", action="store_true")

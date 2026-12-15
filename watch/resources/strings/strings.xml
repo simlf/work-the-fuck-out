@@ -1,5 +1,4 @@
 <strings>
-    <string id="AppName">Muscu</string>
     <string id="SetServerUrl">URL du serveur</string>
     <string id="SetServerUrlHint">https://... (vide = pas de synchro)</string>
     <string id="SetWatchToken">Jeton de la montre</string>

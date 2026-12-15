@@ -1,6 +1,6 @@
 #!/bin/sh
 # Local server for the watch simulator (mise run lab-server): the real Worker (wrangler dev) on :8787 with a
-# local D1, seeded with the plan and today's agenda through the wtfo CLI. Ctrl-C stops it.
+# local D1, seeded with the active profile's plan and today's agenda through the wtfo CLI. Ctrl-C stops it.
 # LAB_DATE (YYYY-MM-DD) overrides the seeded agenda day; it defaults to today.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

@@ -6,16 +6,29 @@ progression. Sessions are recorded as Garmin Strength activities.
 
 What the project is for, and what it refuses to become, is in [VISION.md](VISION.md).
 
+## Profiles
+
+Everything personal lives in a profile, a folder under `profiles/`. Tools, the CLI, the lab and the watch build read the one named by `WTFO_PROFILE`, which `mise.toml` defaults to `starter`. To change it, put this in `mise.local.toml` (git-ignored):
+
+```toml
+[env]
+WTFO_PROFILE = "mine"
+```
+
+- `mise run profile:new mine` copies the starter to `profiles/mine` with a fresh app id; edit its `program.json`, `loads.json`, `week_template.json` and `settings.json`. `mise run profile` shows the active one.
+- `settings.json`: `app_id` (32 hex characters, the watch tells apps apart by it), `app_name`, `watch_models` (Connect IQ device ids; the first is built), `timezone` (an IANA name, used by `mise run deploy` for the Worker's calendar days; default `Europe/Paris`) and `signing_key` (`{"source": "generate"}`, or `sops` with a `sops_file` for an encrypted key that is never regenerated).
+- The author's profile keeps the app id already on their watch and signs with a SOPS-encrypted key kept in a private repo, checked out next to this one (`WTFO_KEY_SOPS_FILE` overrides the path). Its build refuses to generate a key. Other profiles generate theirs in `.keys/<profile>.der`: back it up.
+- The test suites always use the author's profile as their fixture, whatever profile is active. `mise run test:watch` signs with a throwaway key.
+- Migrations are the author's history and stay as they are: `0005` seeds the author's 7 km run limit until 2027-01-15. Change it with `wtfo limits set` (see Safety limits).
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `program/fullbody_abc_v2.json` | the training program (A/B/C rotation + bonus S1/S2), with `alternatives` per exercise |
-| `program/loads.json` | weight step and starting load per exercise |
-| `program/week_template.json` | the accepted weekly endurance structure (full bodies, easy run, bonus sessions) as agenda items |
-| `program/agenda_2026-12-07.json` | ready-to-push agenda built from that template: 4 weeks from Monday 2026-12-07 |
-| `tools/build_program.py` | flattens the program into per-session step lists for the watch |
-| `tools/build_agenda.py` | builds a dated agenda file from the week template |
+| `profiles/author/` | the author's profile: program, loads, week template, dated agendas and `settings.json` (app id, app name, watch models, signing key source, timezone). The tests' fixture |
+| `profiles/starter/` | the author's program with the personal numbers removed (start loads, heart rates, dates, sandal notes) and its own app id. The default profile |
+| `tools/build_program.py` | flattens the active profile's program into per-session step lists for the watch and writes `watch/manifest.xml` |
+| `tools/build_agenda.py` | builds a dated agenda file from the profile's week template |
 | `watch/` | Connect IQ app (Monkey C) |
 | `backend/` | Cloudflare Worker + D1: plan, workouts, agenda, run history, health, agent context API |
 | `cli/wtfo` | command line for the owner and their agents (stdlib Python) |
@@ -72,18 +85,18 @@ its sets went to an alternative; swapping back and finishing all its sets progre
 
 ```sh
 cli/wtfo context --days 28     # plan, next session, recent workouts, progress, health
-cli/wtfo plan push --note "…"  # compile program/ and upload it as a new plan version
+cli/wtfo plan push --note "…"  # compile the active profile's program and upload it as a new plan version
 cli/wtfo workouts --since 2026-11-01
 cli/wtfo health set 2026-11-27 metrics.json
 ```
 
-Run plans (agenda). Dates are local calendar dates (YYYY-MM-DD); the server's "today" is Europe/Paris.
+Run plans (agenda). Dates are local calendar dates (YYYY-MM-DD); the server's "today" is in the Worker's time zone (the profile's `timezone`, default Europe/Paris).
 
 ```sh
 cli/wtfo run add 2026-12-03 z2 --duration-min 45 --max-distance-m 7000 --hr 130-145 --pace 6:10-5:50 --note "calm"
 cli/wtfo run add 2026-12-08 easy --duration-min 35 --max-distance-m 7000 --required   # a foundation run
 cli/wtfo agenda push agenda.json      # or pipe JSON on stdin; replaces the listed days
-cli/wtfo agenda push program/agenda_2026-12-07.json   # the endurance plan, see "Endurance plan" below
+cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json   # the endurance plan, see "Endurance plan" below
 cli/wtfo agenda show --from 2026-12-01 --to 2026-12-14 [--json]
 cli/wtfo agenda today [--date 2026-12-03] [--json]   # one day as the watch sees it
 cli/wtfo agenda history [--from D] [--to D] [--json]   # versions of days that a push replaced
@@ -170,7 +183,7 @@ over, `pending`) and `owed`, which is true only for a skipped foundation item (t
 An autonomous coach writes the agenda, so the server bounds what a write can do.
 
 - **Past days are refused.** `PUT /v1/agenda` answers 400 with the reason for any listed day before today
-  (Europe/Paris, the mirror of the run history's refusal of a date more than one day ahead), including to clear
+  (the Worker's time zone, the mirror of the run history's refusal of a date more than one day ahead), including to clear
   one. Today and later days can be written and rewritten; what happened on a past day is recorded by
   `POST /v1/runs` and `POST /v1/workouts`, not by editing the plan. One past day refuses the whole request.
 - **A replaced day is kept.** When a push replaces a day that held items and the new items differ, the items it
@@ -211,7 +224,7 @@ unusual pain in the foot, calf or Achilles tendon, and the coach says so in the 
 
 ## Endurance plan: weekly template and the 4-week agenda
 
-The accepted plan (2026-12-01) is data, not prose. `program/week_template.json` holds the week as agenda
+The accepted plan (2026-12-01) is data, not prose. `profiles/author/week_template.json` (the starter has its own, without the author's numbers) holds the week as agenda
 items; its `_doc` lists the rules (placement, heart-rate numbers with max 200, the 7 km cap until
 2027-01-15, strides from 2026-12-14, one high-intensity session every 7-14 days off the feet).
 
@@ -220,12 +233,12 @@ items; its `_doc` lists the rules (placement, heart-rate numbers with max 200, t
 - Bonus, `required: false`: Thursday yoga or mobility, Saturday a high-intensity session (week 1: 4 x 4 min
   at HR 181+ on an indoor bike with 3 min recovery, as `steps`; week 3: a group class; weeks 2 and 4: a
   very easy mini-run), Sunday a long easy ride (90 min up to 3 h, HR under 146).
-- Calf and foot strengthening is in the full-body sessions, not in the agenda (`program/fullbody_abc_v2.json`:
+- Calf and foot strengthening is in the full-body sessions, not in the agenda (`program.json` of the profile:
   B and C).
 
 ```sh
-python3 tools/build_agenda.py 2026-12-07 4     # rewrites program/agenda_2026-12-07.json
-cli/wtfo agenda push program/agenda_2026-12-07.json
+mise run agenda 2026-12-07 4     # writes profiles/<profile>/agendas/agenda_2026-12-07.json
+cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json
 ```
 
 Every run and cardio item in the template says `required: true` or `required: false` itself; the builder refuses
@@ -245,7 +258,7 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
   out-of-range values are rejected with 400, never clamped):
   `kind` (`run` or `cardio`), `duration_s` (1..86400), and the date given one of two ways:
   `date` (`YYYY-MM-DD`) with optional `start_time` (`HH:MM`), or `started_at` (epoch seconds), from which
-  the backend derives both in Europe/Paris. Optional: `modality` (cardio only, required there: same list as
+  the backend derives both in the Worker's time zone (default Europe/Paris). Optional: `modality` (cardio only, required there: same list as
   agenda cardio), `distance_m` (0..200000), `avg_hr`, `max_hr` (30..250, max >= avg), `avg_pace_s_per_km`
   (runs only, 60..3600), `source` (`garmin`, `watch`, `manual`; default `watch` for the watch token, `manual`
   for the agent), `garmin_activity_id` (1..32 of letters, digits, `_`, `-`; a number is accepted),
@@ -255,9 +268,9 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
 - `GET /v1/runs?from=YYYY-MM-DD&to=YYYY-MM-DD` (agent token only; local dates, inclusive; default the last
   28 days; at most 366 days), newest first.
 
-Dates are local calendar dates (Europe/Paris) of the moment the activity **started**; the watch sends its own
+Dates are local calendar dates (the Worker's time zone, default Europe/Paris) of the moment the activity **started**; the watch sends its own
 date. A run that starts at 23:50 and ends after midnight belongs to the day it started. If a sender gives
-both `started_at` and `date`/`start_time` and they disagree in Europe/Paris (for example a date taken after
+both `started_at` and `date`/`start_time` and they disagree in that time zone (for example a date taken after
 midnight), the request is rejected. Dates more than one day in the future are rejected.
 
 **Matching (planned or unplanned).** A done run or cardio session matches an agenda item of the same kind on
@@ -287,7 +300,7 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 
 By cable, from the Mac (Garmin Forerunner 965, Docker/OrbStack running):
 
-1. `mise run build` compiles the program and the app (generates your signing key into `.keys/` on first run); it writes `build/muscu.prg`.
+1. `mise run build` compiles the active profile's program and the app (generates its signing key into `.keys/` on first run, or decrypts the author's); it writes `build/muscu.prg`.
 2. Quit Garmin Express and Garmin Connect (they grab the USB connection). Plug the watch in.
 3. Open OpenMTP (the watch is MTP, Finder cannot see it).
 4. Copy `build/muscu.prg` into `GARMIN/Apps` on the watch, replacing the old `muscu.prg`.
@@ -305,20 +318,19 @@ Why not the other tools: OpenMTP 3.3.0 on the owner's Mac listed the watch but c
 and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked.
 
 Saved weights and history survive an update as long as the build is signed with the same key
-(`.keys/developer_key.der`, back it up and never regenerate it: a new key makes the watch treat it as another
+(`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
 app and drop them). A saved weight always wins over the program's start load, so a new `start` in
-`program/loads.json` only applies to exercises with no saved weight yet; to move a running exercise
+the profile's `loads.json` only applies to exercises with no saved weight yet; to move a running exercise
 to a new load, change it on the watch.
 
 ## Run your own
 
-This repository is the author's own setup, published as an example. To run it for yourself:
+The author's own setup is the `author` profile, published as an example; the `starter` profile is the same program without their numbers. To run it for yourself:
 
-1. **App id.** Replace the `id` in `watch/manifest.xml` with a new UUID (32 hex characters). The watch identifies an app by this id plus the signing key.
-2. **Signing key.** `mise run build` generates `.keys/developer_key.der` the first time. Back it up: a new key makes the watch treat the app as a different one and drop its saved weights and history.
-3. **Worker.** In `backend/`, run `wrangler d1 create wtfo`, put the returned id in `wrangler.jsonc`, apply the migrations (`wrangler d1 migrations apply wtfo --remote`), set the secrets (`wrangler secret put AGENT_TOKEN`, `wrangler secret put WATCH_TOKEN`) and deploy with `wrangler deploy`.
-4. **CLI.** Set `WTFO_URL` and `WTFO_TOKEN` (add the Cloudflare Access variables if you put the Worker behind Access). Then `wtfo plan push` sends your program.
-5. **Program.** `program/` holds the author's own training program, loads and agenda. Edit them to yours; the compiler and tests read them.
+1. **Profile.** `mise run profile:new mine`, then set `WTFO_PROFILE = "mine"` in `mise.local.toml`. The copy has its own app id, and `mise run build` generates its signing key into `.keys/mine.der`. Back it up: a new key makes the watch treat the app as a different one and drop its saved weights and history.
+2. **Worker.** In `backend/`, run `wrangler d1 create wtfo`, put the returned id in `wrangler.jsonc`, apply the migrations (`wrangler d1 migrations apply wtfo --remote`), set the secrets (`wrangler secret put AGENT_TOKEN`, `wrangler secret put WATCH_TOKEN`) and run `mise run deploy`, which passes the profile's `timezone` to the Worker as its `TIMEZONE` variable.
+3. **CLI.** Set `WTFO_URL` and `WTFO_TOKEN` (add the Cloudflare Access variables if you put the Worker behind Access). Then `wtfo plan push` sends the profile's program.
+4. **Program.** Edit the profile's `program.json`, `loads.json` and `week_template.json` to yours; the compiler and the CLI read them. Keep the exercise choices backed by studies you can cite.
 
 The Connect IQ SDK is not part of this repository: the Docker image downloads it at build time, under Garmin's own terms. Do not redistribute a built image.
 

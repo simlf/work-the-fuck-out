@@ -6,3 +6,9 @@ node_modules/
 __pycache__/
 secrets/
 mise.local.toml
+# Built from the active profile by `mise run program`:
+watch/manifest.xml
+watch/resources/program/
+watch/resources/profile/
+watch/source/generated/
+backend/test/fixtures/

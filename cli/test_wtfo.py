@@ -21,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
+# The tests fixture is the author's profile (49-step session A, the committed agenda), whatever profile is active.
+os.environ["WTFO_PROFILE"] = "author"
 CLI = Path(__file__).resolve().parent / "wtfo"
 _loader = importlib.machinery.SourceFileLoader("wtfo_cli", str(CLI))
 cli = importlib.util.module_from_spec(importlib.util.spec_from_loader("wtfo_cli", _loader))
@@ -51,7 +53,7 @@ def watch_upload(record):
 
 
 def server_today():
-    """The server's own 'today' (Europe/Paris): an empty agenda read returns it as `from`."""
+    """The server's own 'today' (the Worker's configured time zone): an empty agenda read returns it as `from`."""
     return ok("agenda", "show", "--json")["from"]
 
 
@@ -518,7 +520,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(wtfo("agenda", "today")[0], 0)
 
     def test_8_the_endurance_agenda_file_is_accepted_by_agenda_push(self):
-        path = Path(__file__).resolve().parent.parent / "program" / "agenda_2026-12-07.json"
+        path = Path(__file__).resolve().parent.parent / "profiles" / "author" / "agendas" / "agenda_2026-12-07.json"
         agenda = json.loads(path.read_text())
         items = sum(len(d["items"]) for d in agenda["days"])
         # The file is dated (4 weeks from Monday 2026-12-07) and the server refuses days before today: move it by

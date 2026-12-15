@@ -5,6 +5,8 @@ export interface Env {
   DB: D1Database;
   AGENT_TOKEN: string;
   WATCH_TOKEN: string;
+  // IANA zone of the user's calendar days (the profile's timezone setting, a wrangler var). Default Europe/Paris.
+  TIMEZONE?: string;
 }
 
 type Role = "agent" | "watch";
@@ -13,6 +15,12 @@ type App = { Bindings: Env; Variables: { role: Role } };
 class BadRequest extends Error {}
 
 const app = new Hono<App>();
+
+// A deployment serves one user, so the zone is configured once per isolate from the TIMEZONE var, before any route.
+app.use("*", async (c, next) => {
+  useTimezone(c.env.TIMEZONE);
+  await next();
+});
 
 app.onError((err, c) => {
   if (err instanceof BadRequest) {
@@ -373,7 +381,32 @@ async function nextRotationSession(db: D1Database, rotationJson: string): Promis
 // Dates are the user's local calendar dates, chosen by the agent. The backend never derives
 // "today" from UTC for the watch: /v1/today requires the date the watch computed itself.
 
-const TZ = "Europe/Paris";
+const DEFAULT_TZ = "Europe/Paris";
+let TZ = DEFAULT_TZ;
+let localParts = makeLocalParts(TZ);
+
+function makeLocalParts(zone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+
+function useTimezone(zone: string | undefined) {
+  const wanted = zone && zone.trim() ? zone.trim() : DEFAULT_TZ;
+  if (wanted === TZ) return;
+  try {
+    localParts = makeLocalParts(wanted);
+  } catch {
+    throw new Error(`TIMEZONE "${wanted}" is not an IANA time zone name`);
+  }
+  TZ = wanted;
+}
 const MAX_DAYS = 62;
 const MAX_ITEMS_PER_DAY = 10;
 const MAX_STEPS = 12;
@@ -678,7 +711,7 @@ app.put("/v1/limits/:name", AGENT, async (c) => {
 });
 
 // Replaces every listed day atomically: validation happens before any write, and the
-// deletes + inserts go through one D1 batch (a single transaction). Days before today (Europe/Paris) are never
+// deletes + inserts go through one D1 batch (a single transaction). Days before today (configured time zone) are never
 // rewritten (the mirror of the future-date rule of the run history), and the items a replaced day held are kept in
 // agenda_history. Run items are checked against the limits.
 app.put("/v1/agenda", AGENT, async (c) => {
@@ -795,17 +828,8 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const GARMIN_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const RUNS_PAGE = 500;
 
-const localParts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 
-// Local calendar date and HH:MM in Europe/Paris for an epoch (DST aware).
+// Local calendar date and HH:MM in the configured time zone for an epoch (DST aware).
 function localDateTime(epochS: number): { date: string; time: string } {
   const p: Record<string, string> = {};
   for (const part of localParts.formatToParts(new Date(epochS * 1000))) p[part.type] = part.value;
