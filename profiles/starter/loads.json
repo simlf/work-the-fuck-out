@@ -1,0 +1,117 @@
+{
+  "_doc": "Load settings per working exercise. inc = smallest weight jump in kg (0 = bodyweight, no weight shown). start = initial working weight before calibration (0 = calibrate in weeks 1-2 at 2-3 RIR; set a number once you know your level). added = weight is added to bodyweight (belt), shown as +X kg. per_hand = dumbbell lift: the logged weight is ONE dumbbell (per hand), so a 2 kg step adds 4 kg in total. Progress by reps first, add load only when every set is clean at the top of the range. If your gym has no such step on the day, progress by reps and jump when a step exists. These steps are a starting point: change them to the equipment you train with. Loads here only apply to exercises with no saved weight yet.",
+  "Tractions lestees": {
+    "inc": 2.5,
+    "start": 0,
+    "added": true
+  },
+  "Developpe couche halteres": {
+    "inc": 2,
+    "start": 0,
+    "per_hand": true
+  },
+  "Squat": {
+    "inc": 5,
+    "start": 0
+  },
+  "Rowing buste supporte": {
+    "inc": 2.5,
+    "start": 0
+  },
+  "Rowing poulie basse assis": {
+    "inc": 2.5,
+    "start": 0
+  },
+  "Elevations laterales halteres": {
+    "inc": 1,
+    "start": 0,
+    "per_hand": true
+  },
+  "Releves de genoux suspendu": {
+    "inc": 0
+  },
+  "Face pull": {
+    "inc": 2.5,
+    "start": 0
+  },
+  "Curl marteau halteres": {
+    "inc": 1,
+    "start": 0,
+    "per_hand": true
+  },
+  "Romanian deadlift": {
+    "inc": 5,
+    "start": 0
+  },
+  "Dips lestes": {
+    "inc": 2.5,
+    "start": 0,
+    "added": true
+  },
+  "Lat pulldown": {
+    "inc": 5,
+    "start": 0
+  },
+  "Squat bulgare": {
+    "inc": 2,
+    "start": 0,
+    "per_hand": true
+  },
+  "Curl biceps halteres": {
+    "inc": 1,
+    "start": 0,
+    "per_hand": true
+  },
+  "Extension triceps poulie": {
+    "inc": 2.5,
+    "start": 0
+  },
+  "Leg press": {
+    "inc": 5,
+    "start": 0
+  },
+  "Tractions poids du corps": {
+    "inc": 0
+  },
+  "Developpe incline halteres": {
+    "inc": 2,
+    "start": 0,
+    "per_hand": true
+  },
+  "Hip thrust": {
+    "inc": 5,
+    "start": 0
+  },
+  "Developpe epaules halteres assis": {
+    "inc": 2,
+    "start": 0,
+    "per_hand": true
+  },
+  "Tractions poitrine-barre": {
+    "inc": 0
+  },
+  "Transition muscle-up (saut ou bande)": {
+    "inc": 0
+  },
+  "Rowing anneaux": {
+    "inc": 0
+  },
+  "Dips barre poids du corps": {
+    "inc": 0
+  },
+  "Pompes anneaux + planche lean 10 s": {
+    "inc": 0
+  },
+  "Pistol squat progression": {
+    "inc": 0
+  },
+  "Mollets": {
+    "inc": 2,
+    "start": 0,
+    "per_hand": true
+  },
+  "Mollets assis": {
+    "inc": 5,
+    "start": 0
+  }
+}

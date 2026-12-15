@@ -7,8 +7,10 @@ from pathlib import Path
 from build_program import compile_program
 
 ROOT = Path(__file__).resolve().parent.parent
-PROGRAM = json.loads((ROOT / "program" / "fullbody_abc_v2.json").read_text())
-LOADS = json.loads((ROOT / "program" / "loads.json").read_text())
+# The fixture is the author's profile, whatever profile is active.
+AUTHOR = ROOT / "profiles" / "author"
+PROGRAM = json.loads((AUTHOR / "program.json").read_text())
+LOADS = json.loads((AUTHOR / "loads.json").read_text())
 
 
 def sessions():

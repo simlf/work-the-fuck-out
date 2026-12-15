@@ -6,28 +6,33 @@
 [tools]
 node = "22"
 python = "3.12"
-# sops + age: only for the wtfo CLI's optional encrypted secrets file (secrets/wtfo.enc.yaml).
+# sops + age: decrypt the wtfo CLI's optional secrets file (secrets/wtfo.enc.yaml) and the signing key of a profile
+# whose signing_key.source is "sops" (the author's).
 sops = "3.13.3"
 age = "1.4.0"
 
 [env]
-KEY = ".keys/developer_key.der"
+# The profile (folder under profiles/) every tool, the lab and the watch build read. Override it in mise.local.toml:
+#   [env]
+#   WTFO_PROFILE = "author"
+# `mise run profile:new NAME` makes your own from the starter. Tests always use the author's profile as their fixture.
+WTFO_PROFILE = "{{ get_env(name='WTFO_PROFILE', default='starter') }}"
 WRANGLER_SEND_METRICS = "false"
 
 [tasks.build]
 description = "Compile the watch app to build/muscu.prg (Docker)"
 depends = ["program", "key"]
-run = "docker compose run --rm ciq monkeyc -f watch/monkey.jungle -d fr965 -o build/muscu.prg -y $KEY -w"
+run = "tools/ciq.sh watch/monkey.jungle build/muscu.prg -w"
 
 [tasks.demo]
 description = "Build build/muscu-demo.prg: autopilot walks through the screens in the simulator"
 depends = ["program", "key"]
-run = "docker compose run --rm ciq monkeyc -f watch/demo.jungle -d fr965 -o build/muscu-demo.prg -y $KEY -w"
+run = "tools/ciq.sh watch/demo.jungle build/muscu-demo.prg -w"
 
 [tasks.lab]
 description = "Build build/muscu-lab.prg: simulator build whose settings default to `mise run lab-server`"
 depends = ["program", "key"]
-run = "docker compose run --rm ciq monkeyc -f watch/lab.jungle -d fr965 -o build/muscu-lab.prg -y $KEY -w"
+run = "tools/ciq.sh watch/lab.jungle build/muscu-lab.prg -w"
 
 [tasks.lab-server]
 description = "Real Worker + local D1 on localhost:8787 for the simulator, seeded with the plan and today's agenda"
@@ -47,12 +52,12 @@ run = [
 ]
 
 [tasks."test:program"]
-description = "Program compiler tests (Python)"
+description = "Program compiler and profile tests (Python), on the author's profile"
 run = "python3 -m unittest discover -s tools"
 
 [tasks."test:backend"]
 description = "Worker API tests (vitest in workerd, local D1) and type check"
-depends = ["backend-deps"]
+depends = ["backend-deps", "fixtures"]
 dir = "backend"
 run = ["npx tsc --noEmit", "npx vitest run"]
 
@@ -63,24 +68,49 @@ dir = "backend"
 run = "sh e2e.sh"
 
 [tasks."test:watch"]
-description = "Watch unit tests: compiled in Docker, run in the Mac Connect IQ simulator"
-depends = ["program", "key"]
+description = "Watch unit tests on the author's profile: compiled in Docker, run in the Mac Connect IQ simulator"
+env = { WTFO_PROFILE = "author", WTFO_KEY = ".keys/test.der" }
 run = [
-  "docker compose run --rm ciq monkeyc -f watch/test.jungle -d fr965 -o build/muscu-test.prg -y $KEY --unit-test",
+  "python3 tools/build_program.py",
+  "tools/make-key.sh --test",
+  "tools/ciq.sh watch/test.jungle build/muscu-test.prg --unit-test",
   "tools/simtest.sh",
 ]
 
+[tasks.fixtures]
+description = "Compile the author's sessions into backend/test/fixtures/ for the Worker tests"
+hide = true
+run = "python3 tools/build_program.py --profile author --sessions-only --out backend/test/fixtures/sessions"
+
 [tasks.program]
-description = "Compile program/ into the per-session step lists the watch embeds"
+description = "Compile the active profile's program into the step lists the watch embeds, and write its manifest"
 run = "python3 tools/build_program.py"
 
 [tasks.agenda]
-description = "Build a dated agenda file from program/week_template.json: mise run agenda <Monday YYYY-MM-DD> <weeks>"
+description = "Build a dated agenda from the profile's week_template.json: mise run agenda <Monday YYYY-MM-DD> <weeks>"
 run = 'python3 tools/build_agenda.py "$usage_start" "$usage_weeks"'
 usage = '''
 arg "<start>" help="Monday the agenda starts on, YYYY-MM-DD"
 arg "<weeks>" help="number of weeks"
 '''
+
+[tasks."profile:new"]
+description = "Copy the starter profile to profiles/NAME with a fresh app id: mise run profile:new NAME [--app-name TEXT]"
+run = 'python3 tools/new_profile.py "$usage_name" ${usage_app_name:+--app-name "$usage_app_name"}'
+usage = '''
+arg "<name>" help="lowercase letters, digits and dashes"
+flag "--app-name <text>" help="name shown on the watch"
+'''
+
+[tasks.profile]
+description = "Show the active profile and its settings"
+run = "python3 tools/wtfo_profile.py get name app_id app_name watch_models timezone signing_key.source"
+
+[tasks.deploy]
+description = "Deploy the Worker to Cloudflare with the active profile's timezone (needs wrangler login and a D1 database id in backend/wrangler.jsonc)"
+depends = ["backend-deps"]
+dir = "backend"
+run = 'TZ_NAME=$(python3 ../tools/wtfo_profile.py get timezone) && npx wrangler deploy --var "TIMEZONE:$TZ_NAME"'
 
 [tasks.image]
 description = "Build the Docker images (Connect IQ compiler)"
@@ -111,8 +141,7 @@ description = "List what only a person can do (Garmin SDK Manager sign-in and de
 run = "tools/doctor.sh"
 
 [tasks.key]
-description = "Create the watch signing key .keys/developer_key.der if missing (never regenerate it)"
-hide = true
+description = "Make the active profile's signing key .keys/<profile>.der if missing: generated, or decrypted with sops for the author (never regenerated)"
 run = "tools/make-key.sh"
 
 [tasks.backend-deps]

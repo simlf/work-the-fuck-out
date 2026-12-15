@@ -1,7 +1,7 @@
 {
   "template": "endurance_week_v1",
   "_doc": [
-    "Accepted weekly structure (owner, 2026-12-01), as agenda items for `PUT /v1/agenda`. tools/build_agenda.py turns it into dated days: `python3 tools/build_agenda.py 2026-12-07 4` writes program/agenda_2026-12-07.json, which `wtfo agenda push` sends.",
+    "Accepted weekly structure (owner, 2026-12-01), as agenda items for `PUT /v1/agenda`. tools/build_agenda.py turns it into dated days: `python3 tools/build_agenda.py 2026-12-07 4` writes profiles/author/agendas/agenda_2026-12-07.json, which `wtfo agenda push` sends.",
     "Foundation (required: true, or a strength item): 3 full-body sessions (strength refs 'next': the A-B-C rotation decides which one) and 1 easy run. Everything else is a bonus (required: false), never mandatory; a skipped bonus is not a failure and is never rescheduled.",
     "Every run and cardio item states `required` explicitly, true or false: the server defaults a missing one to false (bonus) and the builder refuses an item that does not say it, so nothing is foundation by default.",
     "The server also enforces, on `PUT /v1/agenda`: no day before today (Europe/Paris) is rewritten, and a run beyond the run limit (7000 m until 2027-01-15, set with `wtfo limits set`, not by this file) is refused. Every run here carries a max_distance_m for that reason.",
@@ -12,7 +12,7 @@
     "Strides (4-6 x 20 s at the end of the easy run) start mid-December 2026: the easy run before 2026-12-14 has no strides note, from then on it does.",
     "High intensity every 7-14 days, off the feet (indoor bike, RPM, rower, group class): no fast running in sandals before the end of January 2027. Week 1 and 3: 4 x 4 min at HR 181+ with 3 min recovery. Week 2 and 4: a mini-run in the high-intensity slot instead (very easy, 15-20 min). The Saturday of week 3 offers a group class (RPM, Hyrox...) instead of the intervals: a class counts as the high-intensity session.",
     "Yoga, mobility and Pilates are free bonus (modality yoga or mobility, any day, never the cause of skipping a required session).",
-    "Calf and foot strengthening is not here: it lives in the full-body sessions of program/fullbody_abc_v2.json (B and C).",
+    "Calf and foot strengthening is not here: it lives in the full-body sessions of profiles/author/program.json (B and C).",
     "Notes are French without accents: the watch will show them."
   ],
   "constants": {"hr_max": 200, "run_cap_until": "2027-01-15"},

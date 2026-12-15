@@ -1,12 +1,13 @@
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:test";
-// Real compiled sessions, as the watch uses them.
-import sA from "../../watch/resources/program/sA.json";
-import sB from "../../watch/resources/program/sB.json";
-import sC from "../../watch/resources/program/sC.json";
-// The ready-to-push agenda of the accepted endurance plan (built from program/week_template.json).
-import ENDURANCE_AGENDA from "../../program/agenda_2026-12-07.json";
+import app from "../src/index";
+// Real compiled sessions of the author's profile, as the watch uses them (mise run fixtures writes them).
+import sA from "./fixtures/sessions/sA.json";
+import sB from "./fixtures/sessions/sB.json";
+import sC from "./fixtures/sessions/sC.json";
+// The ready-to-push agenda of the accepted endurance plan (built from profiles/author/week_template.json).
+import ENDURANCE_AGENDA from "../../profiles/author/agendas/agenda_2026-12-07.json";
 
 const AGENT = { Authorization: "Bearer agent-token" };
 const WATCH = { Authorization: "Bearer watch-token" };
@@ -567,7 +568,7 @@ describe("agenda", () => {
   });
 });
 
-describe("endurance agenda file (program/agenda_2026-12-07.json)", () => {
+describe("endurance agenda file (profiles/author/agendas/agenda_2026-12-07.json)", () => {
   // The file is plain JSON of several item shapes: type it loosely, the Worker is what validates it.
   const FILE = ENDURANCE_AGENDA as { days: { date: string; items: Record<string, any>[] }[] };
   const itemCount = FILE.days.reduce((n, d) => n + d.items.length, 0);
@@ -1126,7 +1127,7 @@ describe("runs", () => {
     expect((await runs())[0]).toMatchObject({ agenda_item_id: "z2" });
   });
 
-  describe("local date, Europe/Paris", () => {
+  describe("local date, default zone Europe/Paris", () => {
     it("derives the local date and time from started_at, across the midnight boundary", async () => {
       // 23:50 Paris on 28 Nov (CET, UTC+1) is 22:50Z; 00:10 Paris on 29 Nov is 23:10Z the 28th
       const late = (await (await post({ kind: "run", started_at: Date.parse("2026-11-28T22:50:00Z") / 1000, duration_s: 1800 })).json()) as any;
@@ -1159,6 +1160,32 @@ describe("runs", () => {
       await putAgenda({ days: [{ date: "2026-11-28", items: [Z2] }, { date: "2026-11-29", items: [TEMPO] }] });
       const res = (await (await post({ kind: "run", started_at: Date.parse("2026-11-28T23:10:00Z") / 1000, duration_s: 1200, avg_hr: 165 })).json()) as any;
       expect(res).toMatchObject({ date: "2026-11-29", agenda_item_id: "tempo" });
+    });
+  });
+
+  describe("TIMEZONE setting", () => {
+    // 22:50Z on 28 Nov is 23:50 in Paris (the default) but already 07:50 on the 29th in Tokyo.
+    const at = Date.parse("2026-11-28T22:50:00Z") / 1000;
+    const withZone = (TIMEZONE: string | undefined) =>
+      app.fetch(
+        new Request("https://wtfo.test/v1/runs", {
+          method: "POST",
+          headers: { ...AGENT, "content-type": "application/json" },
+          body: JSON.stringify({ kind: "run", started_at: at, duration_s: 1800 }),
+        }),
+        { ...env, TIMEZONE },
+      );
+
+    it("derives the local date in the configured zone, and falls back to Europe/Paris when unset", async () => {
+      const tokyo = (await (await withZone("Asia/Tokyo")).json()) as any;
+      expect([tokyo.date, tokyo.start_time]).toEqual(["2026-11-29", "07:50"]);
+      await env.DB.prepare("DELETE FROM runs").run();
+      const unset = (await (await withZone(undefined)).json()) as any;
+      expect([unset.date, unset.start_time]).toEqual(["2026-11-28", "23:50"]);
+    });
+
+    it("refuses a zone name that does not exist", async () => {
+      expect((await withZone("Mars/Olympus")).status).toBe(500);
     });
   });
 

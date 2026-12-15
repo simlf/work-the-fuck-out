@@ -1,0 +1,1342 @@
+{
+  "program": "starter_fullbody_abc",
+  "locale": "fr",
+  "units": "kg",
+  "target_duration_min": [
+    45,
+    50
+  ],
+  "hard_cap_min": 55,
+  "notes_for_agent": [
+    "Each block is either 'straight' (one exercise) or 'superset' (exercises done back-to-back with transition_s between them, then rest_after_round_s once per round).",
+    "A 'round' = one set of every exercise in the block. sets = number of rounds.",
+    "warmup.general is identical for A/B/C. warmup.specific differs per session. ramp_sets apply only to the exercise carrying a 'ramp' array: each entry is a fraction of the working weight, reps, then 45-60 s rest.",
+    "category_hint uses Garmin FIT exercise categories as a hint only. Resolve the real exercise via ppl_garmin_mapping.py first; if absent from the catalog, use the closest category and keep 'name' as the step label/notes.",
+    "cut_priority: 1 = never cut, 2 = cut to 2 rounds if running late, 3 = drop entirely if running late.",
+    "rir = reps in reserve target on the LAST working set. Earlier sets stay at 2-3 RIR.",
+    "side_rest_s = optional pause in seconds between the two sides of one per_side set (planned exercise only, never its alternatives): the watch times it as a blue REPOS countdown that vibrates at its end, then waits for the second side. It is already inside est_work_s. Notes are not shown on the watch. alternatives = optional list on an exercise: same muscle group, different equipment, for when a machine is taken. The watch swaps the exercise for the rest of the session. Each alternative needs its own inc (0 = bodyweight) and optional start/added, so it never touches the original's loads.json progression. reps_min/reps_max/hold_s/per_side/est_work_s default to the original's.",
+    "Calf and foot work: calf raises sit on B and C, never on A, so an easy run the day after A does not follow calf work. 'Mollets' (standing, straight knee, gastrocnemius, dumbbell per hand on a step, 3 s lowering) is in the B3 superset; 'Mollets assis' (bent knee, soleus, 3 s lowering) is in the C3 superset, with 'Releve tibial' in the C warm-up; 'Short foot' (foot arch) is in the A warm-up. Slow lowering is the point: add load only when all sets are clean at the top of the range, and drop the session's calf work on any unusual pain in the foot, calf or Achilles tendon. Bench press is the DUMBBELL press; the barbell is an alternative.",
+    "B2 order: the Bulgarian split squat comes first in the B2 superset (6-8 per side) and the lat pulldown second, with transition_s 60 and rest_after_round_s 75, so the next leg set starts 75 s after the pulldown and breathing does not cap the leg load. The key B.squat-bulgare keeps its saved weight per dumbbell (per_hand); the load method is double progression from that saved weight. Evidence (abstract level for most): superset cost Myraunet 2025, Weakley 2017, Zhang 2025; counterpoint Garcia-Orea 2022; rest before heavy leg sets Rosa 2023, Grgic 2018, Schoenfeld 2016, Singer 2024; pause within a set Jukic 2020; single-leg vs two-leg and load Speirs 2016, Liao 2022, Rossi 2018, Lopez 2021. Unverified: no heart-rate study on the split squat; no superset study pairing a single-leg lift with a pulldown; the 30 s between legs is inferred from cluster-set studies on two-leg lifts."
+  ],
+  "rotation_rule": "A -> B -> C -> A ... regardless of weekday. 3 sessions/week by default. A 4th session in a week is simply the next one in the rotation. Min 1 non-lifting day between two full body sessions where possible.",
+  "progression": {
+    "method": "double_progression",
+    "rule": "When ALL sets hit the top of the rep range with clean technique, add the smallest available load next session and restart at the bottom of the range.",
+    "calibration_weeks": 2,
+    "calibration_rule": "Weeks 1-2: find working loads at ~2 RIR and log them. From week 3: last working set of each compound goes to 1 RIR."
+  },
+  "warmup": {
+    "general": {
+      "label": "Echauffement general (2 tours)",
+      "rounds": 2,
+      "est_total_s": 280,
+      "steps": [
+        {
+          "name": "Corde a sauter (ou shadow boxing)",
+          "category_hint": "CARDIO",
+          "duration_s": 30
+        },
+        {
+          "name": "World's greatest stretch",
+          "category_hint": "WARM_UP",
+          "reps": 4,
+          "per_side": true,
+          "est_work_s": 40
+        },
+        {
+          "name": "Scapular pull-ups",
+          "category_hint": "PULL_UP",
+          "reps": 8,
+          "est_work_s": 25
+        },
+        {
+          "name": "Squat poids du corps, pause 2 s en bas",
+          "category_hint": "SQUAT",
+          "reps": 8,
+          "est_work_s": 25
+        },
+        {
+          "name": "Band pull-aparts",
+          "category_hint": "SHOULDER_STABILITY",
+          "reps": 12,
+          "est_work_s": 20
+        }
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "id": "A",
+      "name": "Full Body A - Tirage vertical / developpe / quadriceps",
+      "warmup_specific": {
+        "est_total_s": 120,
+        "steps": [
+          {
+            "name": "Band dislocates",
+            "category_hint": "SHOULDER_STABILITY",
+            "reps": 10,
+            "est_work_s": 30
+          },
+          {
+            "name": "Push-up plus",
+            "category_hint": "PUSH_UP",
+            "reps": 8,
+            "est_work_s": 25
+          },
+          {
+            "name": "Dead hang actif",
+            "category_hint": "PULL_UP",
+            "hold_s": 20
+          },
+          {
+            "name": "Short foot (5 s)",
+            "category_hint": "WARM_UP",
+            "reps": 6,
+            "per_side": true,
+            "est_work_s": 30
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "id": "A1",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 120,
+          "exercises": [
+            {
+              "name": "Tractions lestees",
+              "category_hint": "PULL_UP",
+              "reps_min": 5,
+              "reps_max": 7,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.0,
+                  "reps": 5,
+                  "note": "poids du corps"
+                },
+                {
+                  "fraction": 0.5,
+                  "reps": 3
+                }
+              ],
+              "notes": "Depart avec le lest indique ; ajouter +2,5 kg seulement quand 3x7 propres. Pleine amplitude, menton au-dessus de la barre.",
+              "alternatives": [
+                {
+                  "name": "Tirage vertical poulie prise large",
+                  "category_hint": "PULL_UP",
+                  "reps_min": 8,
+                  "reps_max": 10,
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Tirage vertical machine prise neutre",
+                  "category_hint": "PULL_UP",
+                  "reps_min": 8,
+                  "reps_max": 10,
+                  "inc": 5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Developpe couche halteres",
+              "category_hint": "BENCH_PRESS",
+              "reps_min": 6,
+              "reps_max": 8,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 6
+                },
+                {
+                  "fraction": 0.7,
+                  "reps": 3
+                },
+                {
+                  "fraction": 0.85,
+                  "reps": 1
+                }
+              ],
+              "notes": "Halteres. Barre en alternative : change pour la seance entiere, pas en cours de serie.",
+              "alternatives": [
+                {
+                  "name": "Developpe couche barre",
+                  "category_hint": "BENCH_PRESS",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Developpe machine convergente",
+                  "category_hint": "BENCH_PRESS",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Pompes lestees",
+                  "category_hint": "PUSH_UP",
+                  "reps_min": 8,
+                  "reps_max": 12,
+                  "inc": 2.5,
+                  "start": 0,
+                  "added": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A2",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 120,
+          "exercises": [
+            {
+              "name": "Squat",
+              "category_hint": "SQUAT",
+              "reps_min": 6,
+              "reps_max": 8,
+              "est_work_s": 45,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 6
+                },
+                {
+                  "fraction": 0.7,
+                  "reps": 3
+                },
+                {
+                  "fraction": 0.85,
+                  "reps": 1
+                }
+              ],
+              "notes": "Profondeur constante. Pas d'echec.",
+              "alternatives": [
+                {
+                  "name": "Presse a cuisses",
+                  "category_hint": "SQUAT",
+                  "reps_min": 8,
+                  "reps_max": 10,
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Hack squat machine",
+                  "category_hint": "SQUAT",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Squat gobelet halteres",
+                  "category_hint": "SQUAT",
+                  "reps_min": 8,
+                  "reps_max": 12,
+                  "inc": 2,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Rowing buste supporte",
+              "category_hint": "ROW",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.6,
+                  "reps": 6
+                }
+              ],
+              "notes": "Pause 1 s contraction.",
+              "alternatives": [
+                {
+                  "name": "Rowing poulie basse assis",
+                  "category_hint": "ROW",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Rowing haltere un bras",
+                  "category_hint": "ROW",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true,
+                  "per_side": true,
+                  "est_work_s": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A3",
+          "type": "superset",
+          "cut_priority": 2,
+          "sets": 3,
+          "transition_s": 10,
+          "rest_after_round_s": 60,
+          "exercises": [
+            {
+              "name": "Elevations laterales halteres",
+              "category_hint": "LATERAL_RAISE",
+              "reps_min": 12,
+              "reps_max": 20,
+              "est_work_s": 40,
+              "rir_last_set": 0,
+              "notes": "Echec possible sur la derniere serie.",
+              "alternatives": [
+                {
+                  "name": "Elevations laterales poulie",
+                  "category_hint": "LATERAL_RAISE",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Elevations laterales machine",
+                  "category_hint": "LATERAL_RAISE",
+                  "inc": 5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Releves de genoux suspendu",
+              "category_hint": "LEG_RAISE",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 35,
+              "rir_last_set": 1,
+              "alternatives": [
+                {
+                  "name": "Releves de genoux chaise romaine",
+                  "category_hint": "LEG_RAISE",
+                  "inc": 0
+                },
+                {
+                  "name": "Crunch poulie haute",
+                  "category_hint": "CORE",
+                  "reps_min": 10,
+                  "reps_max": 15,
+                  "inc": 2.5,
+                  "start": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "A4",
+          "type": "superset",
+          "cut_priority": 3,
+          "sets": 2,
+          "transition_s": 10,
+          "rest_after_round_s": 45,
+          "exercises": [
+            {
+              "name": "Face pull",
+              "category_hint": "SHOULDER_STABILITY",
+              "reps_min": 15,
+              "reps_max": 20,
+              "est_work_s": 35,
+              "rir_last_set": 2,
+              "alternatives": [
+                {
+                  "name": "Oiseau halteres buste penche",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true
+                },
+                {
+                  "name": "Oiseau machine (pec deck inverse)",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Face pull elastique",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 0
+                }
+              ]
+            },
+            {
+              "name": "Curl marteau halteres",
+              "category_hint": "CURL",
+              "reps_min": 10,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 0,
+              "alternatives": [
+                {
+                  "name": "Curl marteau poulie corde",
+                  "category_hint": "CURL",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Curl barre EZ",
+                  "category_hint": "CURL",
+                  "inc": 2.5,
+                  "start": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Full Body B - Chaine posterieure / dips / tirage horizontal",
+      "warmup_specific": {
+        "est_total_s": 120,
+        "steps": [
+          {
+            "name": "Good morning barre a vide",
+            "category_hint": "HYPEREXTENSION",
+            "reps": 10,
+            "est_work_s": 30
+          },
+          {
+            "name": "Glute bridge",
+            "category_hint": "HIP_RAISE",
+            "reps": 10,
+            "est_work_s": 25
+          },
+          {
+            "name": "Dip support hold",
+            "category_hint": "TRICEPS_EXTENSION",
+            "hold_s": 20
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "id": "B1",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 120,
+          "exercises": [
+            {
+              "name": "Romanian deadlift",
+              "category_hint": "DEADLIFT",
+              "reps_min": 6,
+              "reps_max": 10,
+              "est_work_s": 45,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 6
+                },
+                {
+                  "fraction": 0.7,
+                  "reps": 3
+                },
+                {
+                  "fraction": 0.85,
+                  "reps": 2
+                }
+              ],
+              "notes": "Dos neutre, etirement des ischios, barre proche des jambes.",
+              "alternatives": [
+                {
+                  "name": "Romanian deadlift halteres",
+                  "category_hint": "DEADLIFT",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true
+                },
+                {
+                  "name": "Leg curl assis machine",
+                  "category_hint": "LEG_CURL",
+                  "reps_min": 10,
+                  "reps_max": 12,
+                  "inc": 5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Dips lestes",
+              "category_hint": "TRICEPS_EXTENSION",
+              "reps_min": 6,
+              "reps_max": 10,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.0,
+                  "reps": 5,
+                  "note": "poids du corps"
+                }
+              ],
+              "notes": "Depart avec le lest indique ; ajouter +2,5 kg seulement quand 3x10 propres.",
+              "alternatives": [
+                {
+                  "name": "Pompes lestees",
+                  "category_hint": "PUSH_UP",
+                  "reps_min": 8,
+                  "reps_max": 12,
+                  "inc": 2.5,
+                  "start": 0,
+                  "added": true
+                },
+                {
+                  "name": "Dips machine a charge guidee",
+                  "category_hint": "TRICEPS_EXTENSION",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Developpe couche prise serree",
+                  "category_hint": "BENCH_PRESS",
+                  "reps_min": 8,
+                  "reps_max": 10,
+                  "inc": 2.5,
+                  "start": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "B2",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 60,
+          "rest_after_round_s": 75,
+          "exercises": [
+            {
+              "name": "Squat bulgare",
+              "category_hint": "LUNGE",
+              "reps_min": 6,
+              "reps_max": 8,
+              "per_side": true,
+              "est_work_s": 80,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 5
+                }
+              ],
+              "notes": "Pause de 30 s entre les deux jambes ; commence quand la respiration est calmee.",
+              "side_rest_s": 30,
+              "alternatives": [
+                {
+                  "name": "Fentes marchees halteres",
+                  "category_hint": "LUNGE",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true,
+                  "per_side": true
+                },
+                {
+                  "name": "Step-up halteres",
+                  "category_hint": "LUNGE",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true,
+                  "per_side": true
+                },
+                {
+                  "name": "Presse a cuisses unilaterale",
+                  "category_hint": "SQUAT",
+                  "inc": 5,
+                  "start": 0,
+                  "per_side": true
+                }
+              ]
+            },
+            {
+              "name": "Lat pulldown",
+              "category_hint": "PULL_UP",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.6,
+                  "reps": 6
+                }
+              ],
+              "alternatives": [
+                {
+                  "name": "Tractions prise neutre",
+                  "category_hint": "PULL_UP",
+                  "inc": 0
+                },
+                {
+                  "name": "Tirage vertical machine convergente",
+                  "category_hint": "PULL_UP",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Pullover poulie haute bras tendus",
+                  "category_hint": "PULL_UP",
+                  "reps_min": 10,
+                  "reps_max": 15,
+                  "inc": 2.5,
+                  "start": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "B3",
+          "type": "superset",
+          "cut_priority": 2,
+          "sets": 3,
+          "transition_s": 10,
+          "rest_after_round_s": 60,
+          "exercises": [
+            {
+              "name": "Curl biceps halteres",
+              "category_hint": "CURL",
+              "reps_min": 10,
+              "reps_max": 15,
+              "est_work_s": 40,
+              "rir_last_set": 0,
+              "alternatives": [
+                {
+                  "name": "Curl barre EZ",
+                  "category_hint": "CURL",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Curl poulie basse",
+                  "category_hint": "CURL",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Curl pupitre machine",
+                  "category_hint": "CURL",
+                  "inc": 2.5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Extension triceps poulie",
+              "category_hint": "TRICEPS_EXTENSION",
+              "reps_min": 10,
+              "reps_max": 15,
+              "est_work_s": 40,
+              "rir_last_set": 0,
+              "alternatives": [
+                {
+                  "name": "Barre au front barre EZ",
+                  "category_hint": "TRICEPS_EXTENSION",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Extension triceps haltere au-dessus de la tete",
+                  "category_hint": "TRICEPS_EXTENSION",
+                  "inc": 2,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Mollets",
+              "category_hint": "CALF_RAISE",
+              "reps_min": 10,
+              "reps_max": 15,
+              "est_work_s": 40,
+              "rir_last_set": 2,
+              "notes": "Descente 3 s. Douleur au tendon : stop.",
+              "alternatives": [
+                {
+                  "name": "Mollets machine",
+                  "category_hint": "CALF_RAISE",
+                  "inc": 5
+                },
+                {
+                  "name": "Mollets une jambe",
+                  "category_hint": "CALF_RAISE",
+                  "inc": 0,
+                  "per_side": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "B4",
+          "type": "superset",
+          "cut_priority": 3,
+          "sets": 2,
+          "transition_s": 10,
+          "rest_after_round_s": 45,
+          "exercises": [
+            {
+              "name": "Face pull",
+              "category_hint": "SHOULDER_STABILITY",
+              "reps_min": 15,
+              "reps_max": 20,
+              "est_work_s": 35,
+              "rir_last_set": 2,
+              "alternatives": [
+                {
+                  "name": "Oiseau halteres buste penche",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 2,
+                  "start": 0,
+                  "per_hand": true
+                },
+                {
+                  "name": "Oiseau machine (pec deck inverse)",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Face pull elastique",
+                  "category_hint": "SHOULDER_STABILITY",
+                  "inc": 0
+                }
+              ]
+            },
+            {
+              "name": "Hollow hold",
+              "category_hint": "CORE",
+              "hold_s": 30,
+              "alternatives": [
+                {
+                  "name": "Planche",
+                  "category_hint": "PLANK",
+                  "hold_s": 30
+                },
+                {
+                  "name": "Gainage lateral",
+                  "category_hint": "CORE",
+                  "hold_s": 30,
+                  "per_side": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Full Body C - Hypertrophie / equilibre",
+      "warmup_specific": {
+        "est_total_s": 120,
+        "steps": [
+          {
+            "name": "90/90 hip switches",
+            "category_hint": "HIP_STABILITY",
+            "reps": 5,
+            "per_side": true,
+            "est_work_s": 40
+          },
+          {
+            "name": "Goblet squat pause 3 s",
+            "category_hint": "SQUAT",
+            "reps": 8,
+            "est_work_s": 30
+          },
+          {
+            "name": "Face pull bande",
+            "category_hint": "SHOULDER_STABILITY",
+            "reps": 12,
+            "est_work_s": 20
+          },
+          {
+            "name": "Releve tibial contre le mur",
+            "category_hint": "WARM_UP",
+            "reps": 15,
+            "est_work_s": 20
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "id": "C1",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 90,
+          "exercises": [
+            {
+              "name": "Leg press",
+              "category_hint": "SQUAT",
+              "reps_min": 10,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 8
+                },
+                {
+                  "fraction": 0.75,
+                  "reps": 4
+                }
+              ],
+              "alternatives": [
+                {
+                  "name": "Hack squat machine",
+                  "category_hint": "SQUAT",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Squat multipower",
+                  "category_hint": "SQUAT",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Squat gobelet halteres",
+                  "category_hint": "SQUAT",
+                  "inc": 2,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Tractions poids du corps",
+              "category_hint": "PULL_UP",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "notes": "Si 12 propres sur toutes les series : passer en lestees.",
+              "alternatives": [
+                {
+                  "name": "Tirage vertical poulie",
+                  "category_hint": "PULL_UP",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Tractions assistees elastique",
+                  "category_hint": "PULL_UP",
+                  "inc": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "C2",
+          "type": "superset",
+          "cut_priority": 1,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 90,
+          "exercises": [
+            {
+              "name": "Developpe incline halteres",
+              "category_hint": "BENCH_PRESS",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 6
+                },
+                {
+                  "fraction": 0.75,
+                  "reps": 3
+                }
+              ],
+              "alternatives": [
+                {
+                  "name": "Developpe incline barre",
+                  "category_hint": "BENCH_PRESS",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Developpe incline machine",
+                  "category_hint": "BENCH_PRESS",
+                  "inc": 5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Rowing poulie basse assis",
+              "category_hint": "ROW",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "alternatives": [
+                {
+                  "name": "Rowing poulie basse unilateral",
+                  "category_hint": "ROW",
+                  "inc": 2.5,
+                  "start": 0,
+                  "per_side": true
+                },
+                {
+                  "name": "Rowing machine unilateral",
+                  "category_hint": "ROW",
+                  "inc": 5,
+                  "start": 0,
+                  "per_side": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "C3",
+          "type": "superset",
+          "cut_priority": 2,
+          "sets": 3,
+          "transition_s": 15,
+          "rest_after_round_s": 60,
+          "exercises": [
+            {
+              "name": "Hip thrust",
+              "category_hint": "HIP_RAISE",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "ramp": [
+                {
+                  "fraction": 0.5,
+                  "reps": 8
+                }
+              ],
+              "alternatives": [
+                {
+                  "name": "Hip thrust machine",
+                  "category_hint": "HIP_RAISE",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Glute bridge halteres",
+                  "category_hint": "HIP_RAISE",
+                  "inc": 2,
+                  "start": 0
+                },
+                {
+                  "name": "Kickback fessier poulie",
+                  "category_hint": "HIP_RAISE",
+                  "inc": 2.5,
+                  "start": 0,
+                  "per_side": true
+                }
+              ]
+            },
+            {
+              "name": "Developpe epaules halteres assis",
+              "category_hint": "SHOULDER_PRESS",
+              "reps_min": 8,
+              "reps_max": 12,
+              "est_work_s": 40,
+              "rir_last_set": 1,
+              "alternatives": [
+                {
+                  "name": "Developpe epaules machine",
+                  "category_hint": "SHOULDER_PRESS",
+                  "inc": 5,
+                  "start": 0
+                },
+                {
+                  "name": "Developpe militaire barre",
+                  "category_hint": "SHOULDER_PRESS",
+                  "inc": 2.5,
+                  "start": 30
+                }
+              ]
+            },
+            {
+              "name": "Mollets assis",
+              "category_hint": "CALF_RAISE",
+              "reps_min": 12,
+              "reps_max": 15,
+              "est_work_s": 40,
+              "rir_last_set": 2,
+              "notes": "Assis, genoux 90 deg, descente 3 s. Douleur au tendon : stop.",
+              "alternatives": [
+                {
+                  "name": "Mollets haltere genoux",
+                  "category_hint": "CALF_RAISE",
+                  "inc": 5,
+                  "start": 10
+                },
+                {
+                  "name": "Mollets assis une jambe",
+                  "category_hint": "CALF_RAISE",
+                  "inc": 0,
+                  "per_side": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "C4",
+          "type": "superset",
+          "cut_priority": 2,
+          "sets": 3,
+          "transition_s": 10,
+          "rest_after_round_s": 45,
+          "exercises": [
+            {
+              "name": "Elevations laterales halteres",
+              "category_hint": "LATERAL_RAISE",
+              "reps_min": 15,
+              "reps_max": 20,
+              "est_work_s": 40,
+              "rir_last_set": 0,
+              "alternatives": [
+                {
+                  "name": "Elevations laterales poulie",
+                  "category_hint": "LATERAL_RAISE",
+                  "inc": 2.5,
+                  "start": 0
+                },
+                {
+                  "name": "Elevations laterales machine",
+                  "category_hint": "LATERAL_RAISE",
+                  "inc": 5,
+                  "start": 0
+                }
+              ]
+            },
+            {
+              "name": "Planche",
+              "category_hint": "PLANK",
+              "hold_s": 45,
+              "alternatives": [
+                {
+                  "name": "Hollow hold",
+                  "category_hint": "CORE",
+                  "hold_s": 30
+                },
+                {
+                  "name": "Gainage lateral",
+                  "category_hint": "CORE",
+                  "hold_s": 30,
+                  "per_side": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bonus_sessions": {
+    "rules": [
+      "Optional. Replaces the free activity/cardio slot, does NOT stack on top of a full week.",
+      "Effort cap RPE 7: stop 2-3 reps before failure. Quality over fatigue.",
+      "Place at least 24 h before the next full body session. Not the day before A (grip/lats)."
+    ],
+    "sessions": [
+      {
+        "id": "S1",
+        "name": "Street - Skill tirage",
+        "target_min": 25,
+        "warmup": [
+          {
+            "name": "Scapular pull-ups",
+            "category_hint": "PULL_UP",
+            "sets": 2,
+            "reps": 8,
+            "rest_s": 30
+          },
+          {
+            "name": "Dead hang actif",
+            "category_hint": "PULL_UP",
+            "sets": 2,
+            "hold_s": 20,
+            "rest_s": 30
+          }
+        ],
+        "blocks": [
+          {
+            "id": "S1a",
+            "type": "straight",
+            "exercises": [
+              {
+                "name": "Tractions poitrine-barre",
+                "category_hint": "PULL_UP",
+                "sets": 4,
+                "reps_min": 3,
+                "reps_max": 4,
+                "est_work_s": 25,
+                "rest_after_round_s": 120,
+                "alternatives": [
+                  {
+                    "name": "Tractions assistees elastique",
+                    "category_hint": "PULL_UP",
+                    "reps_min": 3,
+                    "reps_max": 5,
+                    "inc": 0
+                  },
+                  {
+                    "name": "Tirage vertical poulie",
+                    "category_hint": "PULL_UP",
+                    "reps_min": 6,
+                    "reps_max": 8,
+                    "inc": 5,
+                    "start": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "S1b",
+            "type": "straight",
+            "exercises": [
+              {
+                "name": "Transition muscle-up (saut ou bande)",
+                "category_hint": "PULL_UP",
+                "sets": 4,
+                "reps_min": 3,
+                "reps_max": 3,
+                "est_work_s": 25,
+                "rest_after_round_s": 120,
+                "notes": "Drill technique, retournement lent, descente controlee.",
+                "alternatives": [
+                  {
+                    "name": "Tractions explosives",
+                    "category_hint": "PULL_UP",
+                    "inc": 0
+                  },
+                  {
+                    "name": "Tirage poulie explosif",
+                    "category_hint": "PULL_UP",
+                    "reps_min": 3,
+                    "reps_max": 5,
+                    "inc": 5,
+                    "start": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "S1c",
+            "type": "superset",
+            "sets": 3,
+            "transition_s": 10,
+            "rest_after_round_s": 60,
+            "exercises": [
+              {
+                "name": "Rowing anneaux",
+                "category_hint": "ROW",
+                "reps_min": 10,
+                "reps_max": 12,
+                "est_work_s": 35,
+                "alternatives": [
+                  {
+                    "name": "Rowing australien barre basse",
+                    "category_hint": "ROW",
+                    "inc": 0
+                  },
+                  {
+                    "name": "Rowing poulie basse assis",
+                    "category_hint": "ROW",
+                    "inc": 2.5,
+                    "start": 0
+                  }
+                ]
+              },
+              {
+                "name": "Dips barre poids du corps",
+                "category_hint": "TRICEPS_EXTENSION",
+                "reps_min": 8,
+                "reps_max": 10,
+                "est_work_s": 35,
+                "alternatives": [
+                  {
+                    "name": "Dips banc",
+                    "category_hint": "TRICEPS_EXTENSION",
+                    "inc": 0
+                  },
+                  {
+                    "name": "Dips machine a charge guidee",
+                    "category_hint": "TRICEPS_EXTENSION",
+                    "inc": 5,
+                    "start": 0
+                  },
+                  {
+                    "name": "Pompes diamant",
+                    "category_hint": "PUSH_UP",
+                    "inc": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "S2",
+        "name": "Street - Skill poussee / core / jambes",
+        "target_min": 25,
+        "warmup": [
+          {
+            "name": "Wrist prep + scap push-ups",
+            "category_hint": "SHOULDER_STABILITY",
+            "sets": 2,
+            "reps": 10,
+            "rest_s": 20
+          }
+        ],
+        "blocks": [
+          {
+            "id": "S2a",
+            "type": "straight",
+            "exercises": [
+              {
+                "name": "Handstand mur",
+                "category_hint": "SHOULDER_STABILITY",
+                "sets": 4,
+                "hold_s": 25,
+                "rest_after_round_s": 75,
+                "alternatives": [
+                  {
+                    "name": "Pike hold pieds sureleves",
+                    "category_hint": "SHOULDER_STABILITY",
+                    "hold_s": 25
+                  },
+                  {
+                    "name": "Planche lean",
+                    "category_hint": "PUSH_UP",
+                    "hold_s": 15
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "S2b",
+            "type": "straight",
+            "exercises": [
+              {
+                "name": "Pompes anneaux + planche lean 10 s",
+                "category_hint": "PUSH_UP",
+                "sets": 3,
+                "reps_min": 6,
+                "reps_max": 10,
+                "est_work_s": 50,
+                "rest_after_round_s": 90,
+                "alternatives": [
+                  {
+                    "name": "Pompes sol",
+                    "category_hint": "PUSH_UP",
+                    "reps_min": 8,
+                    "reps_max": 12,
+                    "inc": 0
+                  },
+                  {
+                    "name": "Developpe couche halteres",
+                    "category_hint": "BENCH_PRESS",
+                    "reps_min": 8,
+                    "reps_max": 12,
+                    "inc": 2,
+                    "start": 0,
+                    "per_hand": true
+                  },
+                  {
+                    "name": "Pompes lestees",
+                    "category_hint": "PUSH_UP",
+                    "reps_min": 6,
+                    "reps_max": 10,
+                    "inc": 2.5,
+                    "start": 0,
+                    "added": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "S2c",
+            "type": "superset",
+            "sets": 3,
+            "transition_s": 10,
+            "rest_after_round_s": 75,
+            "exercises": [
+              {
+                "name": "Pistol squat progression",
+                "category_hint": "SQUAT",
+                "reps_min": 5,
+                "reps_max": 6,
+                "per_side": true,
+                "est_work_s": 60,
+                "alternatives": [
+                  {
+                    "name": "Squat bulgare",
+                    "category_hint": "LUNGE",
+                    "reps_min": 6,
+                    "reps_max": 8,
+                    "inc": 2,
+                    "start": 0,
+                    "per_side": true
+                  },
+                  {
+                    "name": "Pistol sur banc",
+                    "category_hint": "SQUAT",
+                    "inc": 0,
+                    "per_side": true
+                  }
+                ]
+              },
+              {
+                "name": "L-sit (pieds au sol si besoin)",
+                "category_hint": "CORE",
+                "hold_s": 15,
+                "alternatives": [
+                  {
+                    "name": "Tuck sit parallettes",
+                    "category_hint": "CORE",
+                    "hold_s": 15
+                  },
+                  {
+                    "name": "Hollow hold",
+                    "category_hint": "CORE",
+                    "hold_s": 20
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
