@@ -72,9 +72,18 @@ class SheetTest(unittest.TestCase):
             render(PROGRAM, broken)
 
     def test_alternatives_keep_the_per_side_of_the_program(self):
-        # B2 Squat bulgare is per side; its alternative "Fentes marchees halteres" inherits it, "Presse a cuisses" too.
+        # B2 Squat bulgare is per side and its alternative "Fentes marchees halteres" says so itself.
         html = page()
         self.assertIn("Fentes marchees halteres · 6-8 reps par côté", html)
+
+    def test_alternative_without_per_side_follows_its_exercise(self):
+        # build_program gives an alternative the exercise's per_side unless it sets its own.
+        program = json.loads(json.dumps(PROGRAM))
+        squat = next(e for b in program["sessions"][1]["blocks"] for e in b["exercises"] if e["name"] == "Squat bulgare")
+        del squat["alternatives"][0]["per_side"]
+        self.assertIn("Fentes marchees halteres · 6-8 reps par côté", render(program, LOADS))
+        squat["alternatives"][0]["per_side"] = False
+        self.assertNotIn("Fentes marchees halteres · 6-8 reps par côté", render(program, LOADS))
 
     def test_general_warmup_shows_reps_durations_and_label(self):
         html = page()
@@ -100,9 +109,10 @@ class SheetTest(unittest.TestCase):
         self.assertEqual([fmt_dur(s) for s in (45, 60, 75, 120)], ["45 s", "1 min", "1 min 15 s", "2 min"])
 
 
-def stub(body):
-    d = tempfile.mkdtemp()
-    path = os.path.join(d, "wtfo")
+def stub(test, body):
+    d = tempfile.TemporaryDirectory()
+    test.addCleanup(d.cleanup)
+    path = os.path.join(d.name, "wtfo")
     with open(path, "w") as f:
         f.write(body)
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -114,22 +124,22 @@ ENV = {"WTFO_URL": "https://example.invalid"}
 
 class LiveLoadsTest(unittest.TestCase):
     def test_unset_url_reads_nothing(self):
-        self.assertEqual(live_loads(stub("raise SystemExit(9)"), {}), ({}, None))
+        self.assertEqual(live_loads(stub(self, "raise SystemExit(9)"), {}), ({}, None))
 
     def test_reads_last_weight_per_exercise_key(self):
         reply = {"exercises": [{"exercise": "A.squat", "last_weight": 85}, {"exercise": "A.x", "last_weight": None}]}
-        path = stub(f"import json\nprint(json.dumps({reply!r}))")
+        path = stub(self, f"import json\nprint(json.dumps({reply!r}))")
         self.assertEqual(live_loads(path, ENV), ({"A.squat": 85}, None))
 
     def test_failure_warns_with_wtfo_message_and_no_paths(self):
-        path = stub("import sys\nsys.stderr.write('error: set WTFO_URL and WTFO_TOKEN\\n')\nsys.exit(1)")
+        path = stub(self, "import sys\nsys.stderr.write('error: set WTFO_URL and WTFO_TOKEN\\n')\nsys.exit(1)")
         loads, warning = live_loads(path, ENV)
         self.assertEqual(loads, {})
         self.assertIn("error: set WTFO_URL and WTFO_TOKEN", warning)
         self.assertNotIn(path, warning)
 
     def test_reply_that_is_not_an_object_falls_back(self):
-        loads, warning = live_loads(stub("print('[1, 2]')"), ENV)
+        loads, warning = live_loads(stub(self, "print('[1, 2]')"), ENV)
         self.assertEqual(loads, {})
         self.assertIn("unexpected reply", warning)
 

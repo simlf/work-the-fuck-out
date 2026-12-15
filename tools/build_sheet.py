@@ -2,7 +2,7 @@
 """Render the active profile's training program as one printable HTML page (standard library only).
 
 Reads  profiles/<profile>/program.json + loads.json (profile: --profile or WTFO_PROFILE)
-Writes build/sheet.html (--out to change), a page that opens in a browser and prints (A4 pages, one session each).
+Writes build/sheet.html (--out to change), a page that opens in a browser and prints (A4, each session starts a new page).
 
 Shows every session: warm-up, blocks (straight or superset), sets x reps, RIR on the last set,
 transition and rest times, ramp-up sets, alternatives and start loads.
