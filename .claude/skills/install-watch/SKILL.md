@@ -5,7 +5,7 @@ description: Build the watch app and install it on a plugged-in Garmin watch ove
 
 # Install the watch app over cable
 
-Run `mise run watch:install`. It builds for the active profile (`WTFO_PROFILE`), checks that Garmin Express and Garmin Connect are closed and a watch answers over USB, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for both shipped profiles) with `mtp-rs put --replace --verify`, reads the folder back and prints the next steps.
+Run `mise run watch:install`. It builds for the active profile (`WTFO_PROFILE`), checks that Garmin Express and Garmin Connect are closed and a watch answers over USB, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, reads the folder back and prints the next steps.
 
 ## Before running
 
