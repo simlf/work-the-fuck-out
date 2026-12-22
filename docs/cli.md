@@ -13,19 +13,19 @@ Run plans (agenda). Dates are local calendar dates (YYYY-MM-DD); the server's "t
 cli/wtfo run add 2026-12-03 z2 --duration-min 45 --max-distance-m 7000 --hr 130-145 --pace 6:10-5:50 --note "calm"
 cli/wtfo run add 2026-12-08 easy --duration-min 35 --max-distance-m 7000 --required   # a foundation run
 cli/wtfo agenda push agenda.json      # or pipe JSON on stdin; replaces the listed days
-cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json   # the endurance plan, see [agenda-and-limits.md](agenda-and-limits.md)
+cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json   # the endurance plan, see docs/agenda-and-limits.md
 cli/wtfo agenda show --from 2026-12-01 --to 2026-12-14 [--json]
 cli/wtfo agenda today [--date 2026-12-03] [--json]   # one day as the watch sees it
 cli/wtfo agenda history [--from D] [--to D] [--json]   # versions of days that a push replaced
 cli/wtfo limits show                  # the safety limits the server enforces
-cli/wtfo limits set run-max-distance --meters 7000 --until 2027-01-15   # owner only, see [agenda-and-limits.md](agenda-and-limits.md)
+cli/wtfo limits set run-max-distance --meters 7000 --until 2027-01-15   # owner only, see docs/agenda-and-limits.md
 ```
 
 - `run add DATE TYPE` (`z2 easy tempo interval long recovery free`) needs `--duration-min` or
   `--distance-m`. It reads that day, adds the run and sends the day back, so the day's other items
   (strength, anything else) are kept. It picks a free id (`DATE-TYPE-N`) unless `--id` is given.
   `--dry-run` prints the day it would send. A run is a bonus (optional) unless `--required`: only the
-  foundation of the week is required, see [agenda-and-limits.md](agenda-and-limits.md). `--max-distance-m N` sets the ceiling of a
+  foundation of the week is required, see docs/agenda-and-limits.md. `--max-distance-m N` sets the ceiling of a
   run planned by duration, which the run limit asks for.
 - `--pace M:SS-M:SS` is per km and stored as seconds (`6:10` = 370); `--hr LOW-HIGH` in bpm. Either
   order is accepted and sorted. Nonsense (`6:75`, `fast`, one end only, out of range) exits 1 with a message.

@@ -1,6 +1,6 @@
 # work-the-fuck-out
 
-[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out-public/67f91c3ffbbffcbd341ee60dd5d271ee68e1f206)
+[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out-public.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out-public/67f91c3ffbbffcbd341ee60dd5d271ee68e1f206)
 [![ci](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml/badge.svg)](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -38,8 +38,7 @@ Everything personal lives in a profile, a folder under `profiles/`: program, sta
 
 ```sh
 mise run profile:new mine        # copy the starter with a fresh app id
-echo '[env]
-WTFO_PROFILE = "mine"' > mise.local.toml   # git-ignored; pick the profile
+mise set --file mise.local.toml WTFO_PROFILE=mine   # git-ignored; picks the profile
 mise run profile                 # show the active profile
 ```
 

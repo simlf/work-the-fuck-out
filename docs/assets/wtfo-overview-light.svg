@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-labelledby="t d" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-labelledby="t d" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <title id="t">How work-the-fuck-out fits together</title>
 <desc id="d">A Garmin watch runs gym sessions and uploads what happened to a Cloudflare Worker. Any AI agent reads the context from GET /v1/context and writes back the plan and agenda.</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker></defs>
-<rect width="900" height="300" rx="12" fill="#ffffff"/>
-<g fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5">
+<rect width="900" height="340" rx="12" fill="#ffffff"/>
+<g transform="translate(0,40)"><g fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5">
 <rect x="30" y="90" width="200" height="120" rx="12"/><rect x="355" y="90" width="190" height="120" rx="12"/><rect x="670" y="90" width="200" height="120" rx="12"/></g>
 <rect x="355" y="90" width="190" height="120" rx="12" fill="none" stroke="#0969da" stroke-width="2.5"/>
 <g text-anchor="middle" fill="#1f2328">
@@ -20,6 +20,13 @@
 <g font-size="13" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" text-anchor="middle">
 <text x="295" y="108">plan</text><text x="295" y="204">workouts</text>
 <text x="605" y="108">GET /v1/context</text><text x="605" y="204">PUT /v1/agenda</text></g>
-<text x="450" y="50" text-anchor="middle" font-size="18" fill="#1f2328" font-weight="600">The agent reads what you did, then adjusts what comes next</text>
-<text x="450" y="260" text-anchor="middle" font-size="14" fill="#59636e">Offline, the watch falls back to its built-in program. The agent is never in the way of a set.</text>
+</g>
+<rect x="30" y="52" width="200" height="56" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="130" y="76" text-anchor="middle" font-size="16" font-weight="600" fill="#1f2328">Your profile</text>
+<text x="130" y="96" text-anchor="middle" font-size="13" fill="#59636e">program, loads, week plan</text>
+<path d="M130 108V128" stroke="#59636e" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<text x="140" y="123" font-size="12" fill="#59636e" font-family="ui-monospace,Menlo,monospace">build</text>
+<text x="450" y="30" text-anchor="middle" font-size="18" fill="#1f2328" font-weight="600">The agent reads what you did, then adjusts what comes next</text>
+<text x="450" y="296" text-anchor="middle" font-size="14" fill="#59636e">The wtfo CLI reads and writes the same API.</text>
+<text x="450" y="320" text-anchor="middle" font-size="14" fill="#59636e">Offline, the watch falls back to its built-in program. The agent is never in the way of a set.</text>
 </svg>

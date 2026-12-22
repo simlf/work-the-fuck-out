@@ -5,7 +5,7 @@
   "Foundation (a strength item, or required: true): 3 full-body sessions (strength refs 'next': the A-B-C rotation decides which one) and 1 easy run. Everything else is a bonus (required: false), never mandatory; a skipped bonus is not a failure and is never rescheduled.",
   "Every run and cardio item states `required` explicitly, true or false: the builder refuses an item that does not say it, so nothing is foundation by default.",
   "Heart-rate targets are left out on purpose: set your own (`target: {\"hr_bpm\": [low, high]}`) once you know your zones. `zone` (1-5) is a coarse substitute.",
-  "Run distance: every run item carries max_distance_m because the Worker refuses a run beyond its run limit. Migration 0005 seeds a 7 km run limit with an end date (see the README); set your own with `wtfo limits set`. Add a `constants.run_cap_until` date here to make the builder refuse days past a cap you chose.",
+  "Run distance: every run item carries max_distance_m because the Worker refuses a run beyond its run limit. Migration 0005 seeds a 7 km run limit with an end date (see docs/agenda-and-limits.md); set your own with `wtfo limits set`. Add a `constants.run_cap_until` date here to make the builder refuse days past a cap you chose.",
   "Placement: full body Mon, Wed, Fri; easy run Tue (the day after a full body); no intensity the day before a leg session, since every full body has legs.",
   "Item keys starting with '_' are for the builder and never reach the agenda: _from / _until (first and last date the item applies, inclusive) and _weeks (1-based week numbers of the built range). `id` is a short name; the builder prefixes the date so ids stay unique per day.",
   "Notes are French without accents: the watch will show them."

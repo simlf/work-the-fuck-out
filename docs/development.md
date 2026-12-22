@@ -31,7 +31,7 @@ Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run 
 mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
 mise run build   # build/muscu.prg (compiled in the container)
 mise run demo    # build/muscu-demo.prg: autopilot walks through the screens in the simulator
-mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-server` (see [watch-sync.md](watch-sync.md))
+mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-server` (see docs/watch-sync.md)
 ```
 
 | Suite | Target | Runs in |
