@@ -8,6 +8,7 @@ import sB from "./fixtures/sessions/sB.json";
 import sC from "./fixtures/sessions/sC.json";
 // The ready-to-push agenda of the accepted endurance plan (built from profiles/author/week_template.json).
 import ENDURANCE_AGENDA from "../../profiles/author/agendas/agenda_2026-12-07.json";
+import JANUARY_AGENDA from "../../profiles/author/agendas/agenda_2027-01-04.json";
 
 const AGENT = { Authorization: "Bearer agent-token" };
 const WATCH = { Authorization: "Bearer watch-token" };
@@ -607,6 +608,30 @@ describe("endurance agenda file (profiles/author/agendas/agenda_2026-12-07.json)
     expect(has((i) => i.kind === "run" && i.required === false && i.duration_min <= 20)).toBe(true);
     expect(has((i) => i.kind === "cardio" && i.modality === "yoga" && i.required === false)).toBe(true);
     expect(has((i) => i.kind === "cardio" && i.modality === "class" && i.required === false)).toBe(true);
+  });
+});
+
+describe("January agenda file (profiles/author/agendas/agenda_2027-01-04.json)", () => {
+  beforeEach(async () => {
+    const limit = { value: 7000, until: "2027-01-15", note: "sandals" };
+    expect((await call("/v1/limits/run_max_distance_m", { method: "PUT", headers: AGENT, json: limit })).status).toBe(200);
+  });
+
+  it("is accepted as is: 7000 m runs under the 7000 m limit until 2027-01-15, longer ceilings after it", async () => {
+    const file = JANUARY_AGENDA as { days: { date: string; items: Record<string, any>[] }[] };
+    const res = await putAgenda(file);
+    expect(res.status).toBe(200);
+    const items = file.days.flatMap((d) => d.items);
+    expect(await res.json()).toEqual({ days: 28, items: items.length });
+    const back = (await (await call("/v1/agenda?from=2027-01-19&to=2027-01-26", { headers: AGENT })).json()) as any;
+    const ceilings = back.days.flatMap((d: any) => d.items).filter((i: any) => i.id?.endsWith("easy-run")).map((i: any) => i.max_distance_m);
+    expect(ceilings).toEqual([7700, 8470]);
+  });
+
+  it("is refused if a run on 2027-01-12 asks for 7700 m, the seeded 7000 m limit still applying", async () => {
+    const copy = structuredClone(JANUARY_AGENDA) as any;
+    copy.days.find((d: any) => d.date === "2027-01-12").items.find((i: any) => i.id?.endsWith("easy-run")).max_distance_m = 7700;
+    expect((await putAgenda(copy)).status).toBe(400);
   });
 });
 

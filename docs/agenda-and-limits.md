@@ -112,8 +112,8 @@ cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json
 ```
 
 Every run and cardio item in the template says `required: true` or `required: false` itself; the builder refuses
-one that does not, so nothing is foundation by default. The builder needs a Monday, refuses a distance cap past
-its end date (set the +10 % per week progression in the template first), and a test checks the committed file equals the builder's output. The Worker's
+one that does not, so nothing is foundation by default. The builder needs a Monday, refuses a run past the cap date
+whose ceiling is more than 10 % over the longest run of the last 30 days, or a second increase in one week, and a test checks the committed file equals the builder's output. The Worker's
 tests PUT the committed file, and the CLI end-to-end test pushes it through `wtfo agenda push`, so the
 backend accepts it as is once deployed. Push it on or before its first day: the server refuses days before today
 (the CLI test moves the file by whole weeks for that reason). The watch shows today's items (see [watch-sync.md](watch-sync.md)).

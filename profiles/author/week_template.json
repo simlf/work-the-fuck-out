@@ -7,15 +7,15 @@
     "The server also enforces, on `PUT /v1/agenda`: no day before today (Europe/Paris) is rewritten, and a run beyond the run limit (7000 m until 2027-01-15, set with `wtfo limits set`, not by this file) is refused. Every run here carries a max_distance_m for that reason.",
     "Placement: full body Mon, Wed, Fri. Easy run Tue, the day after a full body (the one after A, which carries no calf work). No intensity the day before a leg session: every full body has legs, so no hard session on Sun, Tue or Thu. Thu is free or mobility, Sat holds the high-intensity slot, Sun the long easy ride.",
     "Item keys starting with '_' are for the builder and never reach the agenda: _from / _until (first and last date the item applies, inclusive) and _weeks (1-based week numbers of the built range). `id` is a short name; the builder prefixes the date so ids stay unique per day.",
-    "Heart rate: max assumed 200 (real peaks 198-200, Garmin estimates 206), threshold 182. Easy = under 150, long easy ride under 146, hard intervals 181+ (band 181-200).",
-    "Easy run: 30-40 min (35 planned), distance capped at 7 km (max_distance_m) until 2027-01-15, three months of barefoot sandals; after that at most +10 % per week. The builder refuses to build a day past that date with the cap still in the template: review the run progression first.",
+    "Heart rate: max assumed 200 (real peaks 198-200, Garmin estimates 206), threshold 182. Easy = under 150 (75 % of max; Nuuttila 2025, PMID 40088270: fixed heart-rate anchors place the first lactate threshold within about 5 to 7 bpm on average, so 150 is a ceiling kept with that error in mind), long easy ride under 146, hard intervals 181+ (band 181-200).",
+    "Easy run: 30-40 min (35 planned), distance capped at 7 km (max_distance_m) until 2027-01-15, three months of barefoot sandals. After the cap the rule is per run, not per week: each run at most 10 % longer than the longest run of the last 30 days (Frandsen 2025, PMID 40623829: a single run more than 10 % beyond the longest of the past 30 days carried a 1.5 to 2.3 times higher overuse-injury rate; the week-to-week ratio showed no link), and at most one increase a week. Buist 2008 (PMID 17940147) found the older 10 %-per-week program did not lower injuries in novices, so the weekly rule is dropped, not kept. The ceilings after the cap (7700 m from 2027-01-16, 8470 m from 2027-01-23) are the most the rule allows if every earlier run reached its ceiling; the real limit is 10 % over the longest run actually done, which the agenda cannot know, so the note says it. The builder refuses a run past the cap date whose ceiling is more than 10 % over the largest ceiling of the last 30 days, or that raises the ceiling a second time in the same week (constants.longest_run_m is the longest run before the range).",
     "Strides (4-6 x 20 s at the end of the easy run) start mid-December 2026: the easy run before 2026-12-14 has no strides note, from then on it does.",
     "High intensity every 7-14 days, off the feet (indoor bike, RPM, rower, group class): no fast running in sandals before the end of January 2027. Week 1 and 3: 4 x 4 min at HR 181+ with 3 min recovery. Week 2 and 4: a mini-run in the high-intensity slot instead (very easy, 15-20 min). The Saturday of week 3 offers a group class (RPM, Hyrox...) instead of the intervals: a class counts as the high-intensity session.",
     "Yoga, mobility and Pilates are free bonus (modality yoga or mobility, any day, never the cause of skipping a required session).",
     "Calf and foot strengthening is not here: it lives in the full-body sessions of profiles/author/program.json (B and C).",
     "Notes are French without accents: the watch will show them."
   ],
-  "constants": {"hr_max": 200, "run_cap_until": "2027-01-15"},
+  "constants": {"hr_max": 200, "run_cap_until": "2027-01-15", "longest_run_m": 7000},
   "days": {
     "mon": [
       {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
@@ -25,8 +25,14 @@
        "target": {"hr_bpm": [110, 150]}, "required": true, "_until": "2026-12-13",
        "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). Douleur au pied, mollet ou tendon d'Achille : on coupe."},
       {"kind": "run", "type": "easy", "id": "easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7000,
-       "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2026-12-14",
-       "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."}
+       "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2026-12-14", "_until": "2027-01-15",
+       "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."},
+      {"kind": "run", "type": "easy", "id": "easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7700,
+       "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2027-01-16", "_until": "2027-01-22",
+       "note": "30 a 40 min, FC sous 150. Plafond : 10 % de plus que ta plus longue course des 30 derniers jours (7,7 km si tu as couru 7 km), une seule hausse par semaine. Si la derniere sortie etait plus courte, reste sous 10 % de celle-ci. Lignes droites en fin de course. Douleur au pied, mollet ou tendon d'Achille : on coupe."},
+      {"kind": "run", "type": "easy", "id": "easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 8470,
+       "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2027-01-23",
+       "note": "30 a 40 min, FC sous 150. Plafond : 10 % de plus que ta plus longue course des 30 derniers jours (8,47 km au plus si la course de la semaine derniere a fait 7,7 km), une seule hausse par semaine. Les 35 min restent le vrai guide. Douleur au pied, mollet ou tendon d'Achille : on coupe."}
     ],
     "wed": [
       {"kind": "strength", "ref": "next", "note": "Full body (rotation A-B-C)"}
