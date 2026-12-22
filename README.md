@@ -79,8 +79,21 @@ previews. When a swap makes that list too long for the screen, the "+/- 15 s" hi
 with **Passer le bloc**, or with **Passer l'etape** on the last set of the block before it. A swapped set is logged under the key
 `<planned key>~<slug>` (e.g. `A.squat~hack-squat-machine`), so the existing `k` field of `POST
 /v1/workouts` carries the swap and the API is unchanged. The alternative has its own weight and
-progression. The planned exercise's weight, last reps and hint are left untouched whenever any of
+progression. The planned exercise's weight, last reps, last weight and hint are left untouched whenever any of
 its sets went to an alternative; swapping back and finishing all its sets progresses it normally.
+
+## Warm-up sets and last weights
+
+A warm-up (ramp-up) set shows its load and reps, what that load is a share of, and the weight used last time:
+`40 kg x6`, then `50% de 80 kg` (today's working weight, rounded down to the exercise's step), then
+`Derniere fois 80 kg`. After double progression raised the weight, the two differ (`50% de 85 kg`, `Derniere fois
+80 kg`). The last weight is the weight of the last set logged in the session the last reps come from; it is stored
+when a session is saved, and the first start of a version that stores it reads it once from the sessions already
+in the watch's history. While no weight is remembered for an exercise (never done, start 0 = calibrate), its warm-up
+shows `50% de ta charge` and `Travail : poids ?` and takes the working weight with UP/DOWN (`+/- charge`); once one
+is remembered, the warm-up only shows it (`START fait`) and the weight is changed on the working set.
+An exercise with added load (`added` in loads.json, such as weighted pull-ups or dips) reads `Lest 0` at no added
+load, on its warm-up and everywhere else; an exercise that is never weighted (`inc` 0) reads `poids du corps`.
 
 ## Agents: the wtfo CLI
 
@@ -345,7 +358,7 @@ was, with its weights and history intact.
   at a time: `GET /v1/plan`; `GET /v1/plan/sessions/<id>` for every session only when the plan version differs
   from the installed one (all or none: a download that fails halfway keeps the previous program);
   `GET /v1/today?date=<watch local date>`; then `POST /v1/workouts` for every record the server has not
-  confirmed. A plan only replaces sessions, names and rotation (`Program.mc`): working weights, last reps, hints,
+  confirmed. A plan only replaces sessions, names and rotation (`Program.mc`): working weights, last reps, last weights, hints,
   rotation pointer and history are never touched. Without a plan, or offline, the built-in program runs.
 - **After a session is saved** the record is queued and uploaded at once (body = the history record, plus
   `plan_version` when a server plan was in force). Unsent records wait in the queue and go up at the next sync,

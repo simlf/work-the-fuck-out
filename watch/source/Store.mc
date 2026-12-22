@@ -20,6 +20,25 @@ module Store {
         Application.Storage.setValue("l." + key, reps);
     }
 
+    // Weight of the last set logged for the exercise in the session its last reps come from.
+    function getLastWeight(key as String) as Float? {
+        var v = Application.Storage.getValue("lw." + key);
+        return v == null ? null : (v as Numeric).toFloat();
+    }
+
+    function setLastWeight(key as String, w as Float) as Void {
+        Application.Storage.setValue("lw." + key, w);
+    }
+
+    // Sessions saved before last weights were stored have them in the history only: true once they were taken from it.
+    function lastWeightsFilled() as Boolean {
+        return Application.Storage.getValue("lwf") == true;
+    }
+
+    function markLastWeightsFilled() as Void {
+        Application.Storage.setValue("lwf", true);
+    }
+
     function getHint(key as String) as String? {
         return Application.Storage.getValue("h." + key) as String?;
     }

@@ -26,6 +26,7 @@ class Workout {
         name = data["name"] as String;
         steps = data["steps"] as Array<Dictionary>;
         ex = data["ex"] as Dictionary;
+        fillLastWeights();
         var keys = ex.keys();
         for (var i = 0; i < keys.size(); i++) {
             var k = keys[i] as String;
@@ -118,9 +119,50 @@ class Workout {
             return Fmt.kg(w) + " kg/main";
         }
         if (isAdded(key)) {
-            return w > 0 ? "+" + Fmt.kg(w) + " kg" : "Poids du corps";
+            return w > 0 ? "+" + Fmt.kg(w) + " kg" : "Lest 0";
         }
         return Fmt.kg(w) + " kg";
+    }
+
+    // The weight logged last time (see Store.getLastWeight), or null when there is none to show:
+    // a 0 is a weight only as added load ("Lest 0"); on a plain lift it means the weight was never set.
+    function lastWeightOf(key as String) as Float? {
+        var v = Store.getLastWeight(key);
+        return v != null && (v > 0.0 || isAdded(key)) ? v : null;
+    }
+
+    // Once per watch: last weights of the sessions saved before they were stored, read from the history,
+    // oldest first so the newest wins, by the rule applyProgression follows.
+    function fillLastWeights() as Void {
+        if (Store.lastWeightsFilled()) {
+            return;
+        }
+        var last = {};
+        for (var n = 0; n < Store.historyCount(); n++) {
+            var rec = Store.getHistory(n);
+            if (rec == null || !(rec["sets"] instanceof Array)) {
+                continue;
+            }
+            var sets = rec["sets"] as Array<Dictionary>;
+            var replaced = {};
+            for (var i = 0; i < sets.size(); i++) {
+                var k = sets[i]["k"] as String;
+                if (!originOf(k).equals(k)) {
+                    replaced[originOf(k)] = true;
+                }
+            }
+            for (var i = 0; i < sets.size(); i++) {
+                var k = sets[i]["k"] as String;
+                if (!replaced.hasKey(k) && sets[i]["w"] != null) {
+                    last[k] = sets[i]["w"];
+                }
+            }
+        }
+        var keys = last.keys();
+        for (var i = 0; i < keys.size(); i++) {
+            Store.setLastWeight(keys[i] as String, (last[keys[i]] as Numeric).toFloat());
+        }
+        Store.markLastWeightsFilled();
     }
 
     function defaultReps(st as Dictionary) as Number {
@@ -276,12 +318,16 @@ class Workout {
     // Double progression: every planned set at the top of the range -> add the smallest load.
     function applyProgression() as Void {
         var byKey = {};
+        var lastW = {};
         for (var i = 0; i < logged.size(); i++) {
             var k = logged[i]["k"] as String;
             if (!byKey.hasKey(k)) {
                 byKey[k] = [] as Array<Number>;
             }
             (byKey[k] as Array<Number>).add(logged[i]["r"] as Number);
+            if (logged[i]["w"] != null) {
+                lastW[k] = logged[i]["w"];
+            }
         }
         var keys = byKey.keys();
         var replaced = {};
@@ -299,6 +345,9 @@ class Workout {
             }
             var e = ex[k] as Dictionary;
             Store.setLast(k, reps);
+            if (lastW.hasKey(k)) {
+                Store.setLastWeight(k, (lastW[k] as Numeric).toFloat());
+            }
             if (!e.hasKey("hi")) {
                 continue;
             }
