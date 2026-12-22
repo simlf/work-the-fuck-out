@@ -1,6 +1,6 @@
 # work-the-fuck-out
 
-[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out-public.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out-public/67f91c3ffbbffcbd341ee60dd5d271ee68e1f206)
+[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out/2fc144366266e2686af7f15265b1a6ae0709fecf)
 [![ci](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml/badge.svg)](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
