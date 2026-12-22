@@ -150,7 +150,7 @@ module Today {
         if (n instanceof String && (n as String).length() > 0) {
             return n as String;
         }
-        var names = {"skierg" => "SkiErg", "bike" => "Velo", "indoor-bike" => "Velo salle", "elliptical" => "Elliptique",
+        var names = {"swim" => "Natation", "skierg" => "SkiErg", "bike" => "Velo", "indoor-bike" => "Velo salle", "elliptical" => "Elliptique",
                      "stairs" => "Escaliers", "rower" => "Rameur", "yoga" => "Yoga", "mobility" => "Mobilite",
                      "class" => "Cours", "other" => "Cardio"};
         var t = it["t"];

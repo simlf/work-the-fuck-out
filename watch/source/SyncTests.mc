@@ -462,18 +462,20 @@ function testTodaysItemsAreShownInFrench(logger as Test.Logger) as Boolean {
         {"kind" => "run", "type" => "long", "distance_m" => 12500},
         {"kind" => "cardio", "modality" => "indoor-bike", "duration_min" => 30, "target" => {"zone" => 2}},
         {"kind" => "cardio", "modality" => "skierg", "name" => "SkiErg facile", "duration_min" => 20, "target" => {"hr_bpm" => [120, 140]}},
+        {"kind" => "cardio", "modality" => "swim", "duration_min" => 30},
         {"kind" => "swim", "x" => 1}
     ]);
     var items = Today.items(date) as Array<Dictionary>;
-    Test.assertEqual(items.size(), 5);                       // the unknown kind is dropped
+    Test.assertEqual(items.size(), 6);                       // the unknown kind is dropped
     Test.assert(!items[1].hasKey("steps"));
     Test.assertEqual(Today.session(items), "B");
     var extra = Today.cardio(items);
-    Test.assertEqual(extra.size(), 4);
+    Test.assertEqual(extra.size(), 5);
     assertList(Today.describe(extra[0]), ["Course Z2 45 min", "FC 130-145  max 7 km"]);
     assertList(Today.describe(extra[1]), ["Course sortie longue 12.5 km", ""]);
     assertList(Today.describe(extra[2]), ["Velo salle 30 min", "zone 2"]);
     assertList(Today.describe(extra[3]), ["SkiErg facile 20 min", "FC 120-140"]);
+    assertList(Today.describe(extra[4]), ["Natation 30 min", ""]);
     // an answer for another day is not today's
     Test.assert(Today.items("2000-01-01") == null);
     return true;

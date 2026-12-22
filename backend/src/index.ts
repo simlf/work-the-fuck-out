@@ -414,7 +414,7 @@ const RECENT_DAYS = 14;
 const RUN_TYPES = ["z2", "easy", "tempo", "interval", "long", "recovery", "free"] as const;
 // yoga, mobility (and pilates and the like) and class (a group class: RPM, Hyrox, CrossFit...) are not cardio
 // machines but are planned and recorded the same way: a duration, an optional intensity band, required or optional.
-const CARDIO_MODALITIES = ["skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "yoga", "mobility", "class", "other"] as const;
+const CARDIO_MODALITIES = ["swim", "skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "yoga", "mobility", "class", "other"] as const;
 const STEP_TYPES = ["warm", "work", "steady", "cool"] as const;
 const ID_RE = /^[A-Za-z0-9._~-]{1,64}$/;
 
