@@ -29,7 +29,7 @@
        "note": "30 a 40 min, FC sous 150, 7 km maximum (sandales). En fin de course : 4 a 6 lignes droites de 20 s, recup marche 40 s. Douleur au pied, mollet ou tendon d'Achille : on coupe."},
       {"kind": "run", "type": "easy", "id": "easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 7700,
        "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2027-01-16", "_until": "2027-01-22",
-       "note": "30 a 40 min, FC sous 150. Plafond : 10 % de plus que ta plus longue course des 30 derniers jours (7,7 km si tu as couru 7 km), une seule hausse par semaine. Si la derniere sortie etait plus courte, reste sous 10 % de celle-ci. Lignes droites en fin de course. Douleur au pied, mollet ou tendon d'Achille : on coupe."},
+       "note": "30 a 40 min, FC sous 150. Plafond : 10 % de plus que ta plus longue course des 30 derniers jours (7,7 km si tu as couru 7 km), une seule hausse par semaine. Lignes droites en fin de course. Douleur au pied, mollet ou tendon d'Achille : on coupe."},
       {"kind": "run", "type": "easy", "id": "easy-run", "name": "Course facile + lignes droites", "duration_min": 35, "max_distance_m": 8470,
        "target": {"hr_bpm": [110, 150]}, "required": true, "_from": "2027-01-23",
        "note": "30 a 40 min, FC sous 150. Plafond : 10 % de plus que ta plus longue course des 30 derniers jours (8,47 km au plus si la course de la semaine derniere a fait 7,7 km), une seule hausse par semaine. Les 35 min restent le vrai guide. Douleur au pied, mollet ou tendon d'Achille : on coupe."}

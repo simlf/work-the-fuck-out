@@ -63,7 +63,8 @@ def check_run_progression(days, constants):
     cap_until = constants.get("run_cap_until")
     if not cap_until:
         return
-    history = [(datetime.date.fromisoformat(cap_until), constants.get("longest_run_m", 0))]
+    first = datetime.date.fromisoformat(days[0]["date"])
+    history = [(first - datetime.timedelta(days=1), constants.get("longest_run_m", 0))]
     raised_weeks = set()
     for day in days:
         date = datetime.date.fromisoformat(day["date"])
@@ -75,7 +76,8 @@ def check_run_progression(days, constants):
             if date.isoformat() > cap_until:
                 if ceiling * 10 > longest * 11:
                     raise ValueError(f"{date}: the {item['id']} ceiling {ceiling} m is more than 10 % over the longest run "
-                                     f"of the last 30 days ({longest} m); raise it one step at a time in the profile's week_template.json")
+                                     f"of the last 30 days ({longest} m); raise it one step at a time in the profile's week_template.json "
+                                     "(or set constants.longest_run_m to the longest run before this range)")
                 week = date.isocalendar()[:2]
                 if ceiling > longest:
                     if week in raised_weeks:

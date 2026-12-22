@@ -175,6 +175,17 @@ class BuilderGuardsTest(unittest.TestCase):
             with self.subTest(bad), self.assertRaisesRegex(ValueError, message):
                 tuesday_runs(bad)
 
+    def test_longest_run_m_anchors_the_day_before_the_range_whatever_the_cap_date(self):
+        # A range starting 31 days after the cap must still judge its first run against constants.longest_run_m.
+        tpl = copy.deepcopy(TEMPLATE)
+        tpl["days"] = {d: [] for d in tpl["days"]}
+        tpl["days"]["tue"] = [{"kind": "run", "type": "easy", "id": "r", "duration_min": 35, "required": True, "max_distance_m": 8470}]
+        tpl["constants"]["longest_run_m"] = 7700
+        self.assertEqual(build_agenda(tpl, datetime.date(2027, 2, 15), 1)["days"][1]["items"][0]["max_distance_m"], 8470)
+        tpl["constants"]["longest_run_m"] = 7000
+        with self.assertRaisesRegex(ValueError, "constants.longest_run_m"):
+            build_agenda(tpl, datetime.date(2027, 2, 15), 1)
+
     def test_the_ceiling_may_rise_only_once_a_week(self):
         tpl = copy.deepcopy(TEMPLATE)
         tpl["days"] = {d: [] for d in tpl["days"]}
