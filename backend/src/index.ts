@@ -627,7 +627,7 @@ async function agendaDays(db: D1Database, from: string, to: string) {
 // ---- limits: safety rules the server enforces, set only on purpose -----------------------------------------------
 // A limit is data, not prose: an agenda push is checked against it and refused (400, with the reason), never clamped.
 // Only PUT /v1/limits/:name (the `wtfo limits set` command) changes one; PUT /v1/agenda cannot, and refuses unknown keys.
-// "Stop on unusual pain" stays a human rule (the owner's call, documented in the README): there is no mechanism for it.
+// "Stop on unusual pain" stays a human rule (the owner's call, documented in docs/agenda-and-limits.md): there is no mechanism for it.
 
 const LIMIT_NAMES = ["run_max_distance_m"] as const;
 type LimitName = (typeof LIMIT_NAMES)[number];

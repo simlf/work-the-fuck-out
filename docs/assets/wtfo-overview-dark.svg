@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-labelledby="t d" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title id="t">How work-the-fuck-out fits together</title>
+<desc id="d">A Garmin watch runs gym sessions and uploads what happened to a Cloudflare Worker. Any AI agent reads the context from GET /v1/context and writes back the plan and agenda.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9198a1"/></marker></defs>
+<rect width="900" height="340" rx="12" fill="#0d1117"/>
+<g transform="translate(0,40)"><g fill="#161b22" stroke="#30363d" stroke-width="1.5">
+<rect x="30" y="90" width="200" height="120" rx="12"/><rect x="355" y="90" width="190" height="120" rx="12"/><rect x="670" y="90" width="200" height="120" rx="12"/></g>
+<rect x="355" y="90" width="190" height="120" rx="12" fill="none" stroke="#4493f8" stroke-width="2.5"/>
+<g text-anchor="middle" fill="#e6edf3">
+<text x="130" y="132" font-size="20" font-weight="600">Garmin watch</text>
+<text x="450" y="132" font-size="20" font-weight="600">Cloudflare Worker</text>
+<text x="770" y="132" font-size="20" font-weight="600">Any AI agent</text></g>
+<g text-anchor="middle" fill="#9198a1" font-size="14">
+<text x="130" y="160">runs the session</text><text x="130" y="180">sets, rests, progression</text>
+<text x="450" y="160">plan, agenda, history</text><text x="450" y="180">limits enforced</text>
+<text x="770" y="160">Hermes, Claude, any other</text><text x="770" y="180">arbitrates the plan</text></g>
+<g stroke="#9198a1" stroke-width="2" fill="none" marker-end="url(#a)">
+<path d="M355 120H235" /><path d="M235 180H355" marker-start="none"/>
+<path d="M545 120H665"/><path d="M665 180H545"/></g>
+<g font-size="13" fill="#e6edf3" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" text-anchor="middle">
+<text x="295" y="108">plan</text><text x="295" y="204">workouts</text>
+<text x="605" y="108">GET /v1/context</text><text x="605" y="204">PUT /v1/agenda</text></g>
+</g>
+<rect x="30" y="52" width="200" height="56" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+<text x="130" y="76" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Your profile</text>
+<text x="130" y="96" text-anchor="middle" font-size="13" fill="#9198a1">program, loads, week plan</text>
+<path d="M130 108V128" stroke="#9198a1" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<text x="140" y="123" font-size="12" fill="#9198a1" font-family="ui-monospace,Menlo,monospace">build</text>
+<text x="450" y="30" text-anchor="middle" font-size="18" fill="#e6edf3" font-weight="600">The agent reads what you did, then adjusts what comes next</text>
+<text x="450" y="296" text-anchor="middle" font-size="14" fill="#9198a1">The wtfo CLI reads and writes the same API.</text>
+<text x="450" y="320" text-anchor="middle" font-size="14" fill="#9198a1">Offline, the watch falls back to its built-in program. The agent is never in the way of a set.</text>
+</svg>

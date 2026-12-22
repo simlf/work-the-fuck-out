@@ -1,0 +1,47 @@
+# Development: layout, build and test
+
+## Layout
+
+| Path | What |
+|---|---|
+| `profiles/author/` | the author's profile: program, loads, week template, dated agendas and `settings.json` (app id, app name, watch models, signing key source, timezone). The tests' fixture |
+| `profiles/starter/` | the author's program with the personal numbers removed (start loads, heart rates, dates, sandal notes) and its own app id. The default profile |
+| `tools/build_program.py` | flattens the active profile's program into per-session step lists for the watch and writes `watch/manifest.xml` |
+| `tools/build_agenda.py` | builds a dated agenda file from the profile's week template |
+| `watch/` | Connect IQ app (Monkey C) |
+| `backend/` | Cloudflare Worker + D1: plan, workouts, agenda, run history, health, agent context API |
+| `cli/wtfo` | command line for the owner and their agents (stdlib Python) |
+| `backend/lab.sh` | local Worker (`wrangler dev`) seeded with the plan and today's agenda, for the simulator (`mise run lab-server`) |
+
+## Build and test
+
+Requirements: [mise](https://mise.jdx.dev) (`brew install mise`; do not pipe an install script into a shell),
+OrbStack or another Docker, `openssl`, the FR965 device files from the Garmin SDK Manager, and the Mac
+Connect IQ SDK for the simulator.
+
+```sh
+mise run setup    # mise install (node 22, python 3.12, sops, age, mtp-rs), Docker check, compile image, backend deps, git hooks, signing key
+mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and device files, Mac SDK
+mise tasks        # every task with its description
+```
+
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
+
+```sh
+mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
+mise run build   # build/muscu.prg (compiled in the container)
+mise run demo    # build/muscu-demo.prg: autopilot walks through the screens in the simulator
+mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-server` (see docs/watch-sync.md)
+```
+
+| Suite | Target | Runs in |
+|---|---|---|
+| program compiler | `mise run test:program` | host (Python) |
+| Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
+| CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
+| watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
+
+CI (GitHub Actions) runs everything except the watch suite, which needs the Garmin device files
+and the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
+`screencapture -l <id>`.
+

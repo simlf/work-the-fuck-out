@@ -1,0 +1,49 @@
+# The watch app
+
+
+## Swapping an exercise (machine taken)
+
+Every exercise lists `alternatives` in the program (same muscle group, other equipment, own `inc`/
+`start`/`added`/`per_hand`; reps range, sets and RIR default to the original's). On the watch, BACK opens the
+pause menu on a block intro, a set, or the rest before a new block: **Changer d'exercice** lists the alternatives (and the planned
+exercise again) and swaps for the rest of the block. The rest before a block shows that block (its exercises with their
+loads, and the first warm-up weight under the first exercise), and when it ends the watch goes straight to the block's
+first set (its first warm-up set when it has one); swaps and **Passer le bloc** made during that rest act on the block it
+previews. When a swap makes that list too long for the screen, the "+/- 15 s" hint is hidden so the list keeps its space; the countdown always stays. The first block after the warm-up still opens on its "Prepare le materiel" intro, and so does a block reached
+with **Passer le bloc**, or with **Passer l'etape** on the last set of the block before it. A swapped set is logged under the key
+`<planned key>~<slug>` (e.g. `A.squat~hack-squat-machine`), so the existing `k` field of `POST
+/v1/workouts` carries the swap and the API is unchanged. The alternative has its own weight and
+progression. The planned exercise's weight, last reps, last weight and hint are left untouched whenever any of
+its sets went to an alternative; swapping back and finishing all its sets progresses it normally.
+
+## Warm-up sets and last weights
+
+A warm-up (ramp-up) set shows its load and reps, what that load is a share of, and the weight used last time:
+`40 kg x6`, then `50% de 80 kg` (today's working weight, rounded down to the exercise's step), then
+`Derniere fois 80 kg`. After double progression raised the weight, the two differ (`50% de 85 kg`, `Derniere fois
+80 kg`). The last weight is the weight of the last set logged in the session the last reps come from; it is stored
+when a session is saved, and the first start of a version that stores it reads it once from the sessions already
+in the watch's history. While no weight is remembered for an exercise (never done, start 0 = calibrate), its warm-up
+shows `50% de ta charge` and `Travail : poids ?` and takes the working weight with UP/DOWN (`+/- charge`); once one
+is remembered, the warm-up only shows it (`START fait`) and the weight is changed on the working set.
+An exercise with added load (`added` in loads.json, such as weighted pull-ups or dips) reads `Lest 0` at no added
+load, on its warm-up and everywhere else; an exercise that is never weighted (`inc` 0) reads `poids du corps`.
+
+## Install on the watch
+
+By cable, from the Mac (Docker/OrbStack running):
+
+```sh
+mise run watch:install
+```
+
+It quits early, before the slow build, when Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, or a signing key it would generate now meets an app of the same file name already on the watch (a new key would replace it with a different app). Otherwise it builds for the profile's watch (`mise run build`, which generates the signing key into `.keys/` on first run, or decrypts the author's), pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
+
+Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<app name in lowercase>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
+
+Saved weights and history survive an update as long as the build is signed with the same key
+(`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
+app and drop them). A saved weight always wins over the program's start load, so a new `start` in
+the profile's `loads.json` only applies to exercises with no saved weight yet; to move a running exercise
+to a new load, change it on the watch.
+

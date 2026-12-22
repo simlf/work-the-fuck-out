@@ -3,6 +3,7 @@
 `work-the-fuck-out` exists so that one person's training is run from the wrist and advised by a coach that has all of that person's data.
 It serves one owner, and it turns the sets, runs, cardio and daily health they actually produce into a plan that adapts to them.
 It owns exactly one thing: the loop between the Forerunner 965 and the coach - the plan the watch runs, the record of what really happened, and the context the coach reads to adapt the plan.
+The coach is any AI agent the owner chooses: it reads the record through `GET /v1/context` and writes the plan through `PUT /v1/agenda` or a new plan version, the same API for every agent. The project depends on no particular agent, model or vendor, and an agent holds no more rights than its token gives.
 
 ## The watch runs the session on its own
 
