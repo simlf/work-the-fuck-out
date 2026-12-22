@@ -2,6 +2,7 @@ import Toybox.Activity;
 import Toybox.Attention;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -250,7 +251,14 @@ class WorkoutView extends WatchUi.View {
             return null;
         }
         var key = st["x"] as String;
-        return w.weightOf(key) == null ? null : key;
+        if (w.weightOf(key) == null) {
+            return null;
+        }
+        // A warm-up asks for the working weight only until a saved session remembers one; then it just shows it.
+        if (t.equals("r") && w.lastWeightOf(key) != null) {
+            return null;
+        }
+        return key;
     }
 
     // Exercise keys of the upcoming step that can be swapped (a block intro lists several).
@@ -376,15 +384,19 @@ class WorkoutView extends WatchUi.View {
         return s;
     }
 
+    function rampPercent(st as Dictionary) as String {
+        return Math.round((st["f"] as Numeric).toFloat() * 100).toNumber().toString() + "%";
+    }
+
     function rampLoad(st as Dictionary) as String {
         var key = st["x"] as String;
         var wt = w.weightOf(key);
         var f = (st["f"] as Numeric).toFloat();
         if (f == 0.0) {
-            return "Poids du corps";
+            return w.isAdded(key) ? w.weightLabel(key, 0.0) : "Poids du corps";
         }
-        if (wt == null || wt == 0.0) {
-            return (f * 100).toNumber().toString() + "% de ta charge";
+        if (wt == null || (wt == 0.0 && !w.isAdded(key))) {
+            return rampPercent(st) + " de ta charge";
         }
         var inc = w.incOf(key);
         var load = wt * f;
@@ -412,6 +424,34 @@ class WorkoutView extends WatchUi.View {
             return "poids ?";
         }
         return w.weightLabel(key, wt);
+    }
+
+    // Warm-up set: its load, what that load is a share of (today's working weight), and the weight logged last time.
+    function rampItems(st as Dictionary) as Array {
+        var key = st["x"] as String;
+        var grey = Graphics.COLOR_LT_GRAY;
+        var items = [
+            [Graphics.FONT_XTINY, Graphics.COLOR_ORANGE, label(st)],
+            [Graphics.FONT_SMALL, Graphics.COLOR_WHITE, w.exOf(st)["n"]],
+            [Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, rampLoad(st) + " x" + st["r"]]
+        ];
+        var wt = w.weightOf(key);
+        if (wt == null) {
+            return items;
+        }
+        var lt = loadText(key);
+        if (lt.equals("poids ?")) {
+            items.add([Graphics.FONT_XTINY, Graphics.COLOR_YELLOW, "Travail : " + lt]);
+        } else if ((st["f"] as Numeric).toFloat() > 0.0 && wt > 0.0) {
+            items.add([Graphics.FONT_XTINY, grey, rampPercent(st) + " de " + lt]);
+        } else {
+            items.add([Graphics.FONT_XTINY, grey, "Travail : " + lt]);
+        }
+        var last = w.lastWeightOf(key);
+        if (last != null) {
+            items.add([Graphics.FONT_XTINY, grey, "Derniere fois " + w.weightLabel(key, last)]);
+        }
+        return items;
     }
 
     // Block intro: list the exercises and loads so the gear can be set up first.
@@ -454,18 +494,8 @@ class WorkoutView extends WatchUi.View {
 
         var e = w.exOf(st);
         if (t.equals("r")) {
-            var rk = st["x"] as String;
-            var ramp = [
-                [Graphics.FONT_XTINY, orange, label(st)],
-                [Graphics.FONT_SMALL, white, e["n"]],
-                [Graphics.FONT_MEDIUM, white, rampLoad(st) + " x" + st["r"]]
-            ];
-            if (w.weightOf(rk) != null) {
-                var lt = loadText(rk);
-                ramp.add([Graphics.FONT_XTINY, lt.equals("poids ?") ? Graphics.COLOR_YELLOW : grey, "Travail : " + lt]);
-            }
-            body(dc, ramp);
-            footer(dc, w.weightOf(rk) != null ? "+/- charge" : "START fait");
+            body(dc, rampItems(st));
+            footer(dc, weightedKey() != null ? "+/- charge" : "START fait");
             return;
         }
 

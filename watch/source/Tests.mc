@@ -159,9 +159,127 @@ function testRampRoundsDownToStep(logger as Test.Logger) as Boolean {
             Test.assertEqual(v.rampLoad(st), "50% de ta charge");   // working load not set yet
         }
         if ((st["t"] as String).equals("r") && (st["x"] as String).equals("A.tractions-lestees")) {
-            Test.assertEqual(v.rampLoad(st), st["i"] == 1 ? "Poids du corps" : "+5 kg");
+            // The owner asked for "lest 0" instead of "poids du corps" on a weighted exercise.
+            Test.assertEqual(v.rampLoad(st), st["i"] == 1 ? "Lest 0" : "+5 kg");
         }
     }
+    return true;
+}
+
+// A session saved the way the watch saves one: working weight set, sets logged, then finish(true).
+(:testhelper)
+function saveSession(id as String, key as String, kg as Float, reps as Array<Number>) as Void {
+    var w = new Workout(id);
+    w.setWeight(key, kg);
+    logReps(w, key, reps);
+    w.finish(true);
+}
+
+// The view on warm-up set `i` of `key`, as the watch shows it.
+(:testhelper)
+function onRamp(w as Workout, key as String, i as Number) as WorkoutView {
+    for (var k = 0; k < w.steps.size(); k++) {
+        var st = w.steps[k];
+        if ((st["t"] as String).equals("r") && (st["x"] as String).equals(key) && st["i"] == i) {
+            w.idx = k;
+            return new WorkoutView(w);
+        }
+    }
+    throw new Lang.Exception();
+}
+
+(:testhelper)
+function row(items as Array, i as Number) as String {
+    return (items[i] as Array)[2] as String;
+}
+
+// The owner asked for "lest 0" instead of "poids du corps" on weighted pull-ups and dips;
+// an exercise that is never weighted keeps "poids du corps".
+(:test)
+function testZeroAddedLoadReadsLestZero(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("A");
+    w.setWeight("A.tractions-lestees", 0.0);
+    var v = new WorkoutView(w);
+    Test.assertEqual(v.loadText("A.tractions-lestees"), "Lest 0");
+    var c = new WorkoutView(new Workout("C"));
+    Test.assertEqual(c.loadText("C.tractions-poids-du-corps"), "poids du corps");
+    return true;
+}
+
+// The owner's ask: the warm-up says it is 50% of the weight used last time, and what that comes to.
+(:test)
+function testWarmUpShowsItsShareOfLastTimesWeight(logger as Test.Logger) as Boolean {
+    setUpStore();
+    saveSession("A", "A.squat", 80.0, [7, 7, 7] as Array<Number>);   // under the top of 6-8: no raise
+    var w = new Workout("A");
+    var v = onRamp(w, "A.squat", 1);
+    var items = v.rampItems(w.step());
+    Test.assertEqual(items.size(), 5);
+    Test.assertEqual(row(items, 2), "40 kg x6");
+    Test.assertEqual(row(items, 3), "50% de 80 kg");
+    Test.assertEqual(row(items, 4), "Derniere fois 80 kg");
+    // Remembered, so the warm-up asks for no weight: UP changes nothing.
+    Test.assert(v.weightedKey() == null);
+    v.adjust(1);
+    Test.assertEqual(w.weightOf("A.squat"), 80.0);
+    return true;
+}
+
+// The owner's ask: weights against last time's, so a raise from double progression shows on the warm-up.
+(:test)
+function testWarmUpAfterARaiseShowsTodaysBaseAndLastTime(logger as Test.Logger) as Boolean {
+    setUpStore();
+    saveSession("A", "A.squat", 80.0, [8, 8, 8] as Array<Number>);   // every set at the top: +5 kg
+    var w = new Workout("A");
+    var v = onRamp(w, "A.squat", 1);
+    var items = v.rampItems(w.step());
+    Test.assertEqual(row(items, 2), "40 kg x6");   // 50% of 85 = 42.5, down to the 5 kg step
+    Test.assertEqual(row(items, 3), "50% de 85 kg");
+    Test.assertEqual(row(items, 4), "Derniere fois 80 kg");
+    return true;
+}
+
+// Nothing to remember yet (start 0 = calibrate): the warm-up still takes the working weight with +/-.
+(:test)
+function testFirstWarmUpStillSetsTheWorkingWeight(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("A");
+    var v = onRamp(w, "A.squat", 1);
+    var items = v.rampItems(w.step());
+    Test.assertEqual(items.size(), 4);
+    Test.assertEqual(row(items, 2), "50% de ta charge x6");
+    Test.assertEqual(row(items, 3), "Travail : poids ?");
+    Test.assertEqual((items[3] as Array)[1], Graphics.COLOR_YELLOW);
+    Test.assertEqual(v.weightedKey(), "A.squat");
+    v.adjust(1);
+    v.adjust(1);
+    Test.assertEqual(w.weightOf("A.squat"), 10.0);
+    Test.assertEqual(row(v.rampItems(w.step()), 2), "5 kg x6");
+    return true;
+}
+
+// Sessions saved before last weights were stored: the history already on the watch gives them.
+(:test)
+function testLastWeightsComeFromHistorySavedBefore(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var bench = "A.developpe-couche-halteres";
+    var barbell = "A.developpe-couche-halteres~developpe-couche-barre";
+    // Records as the previous version saved them, oldest first.
+    Store.appendHistory({"id" => "A", "start" => 1796500000, "dur" => 2900, "sets" => [
+        {"k" => "A.squat", "r" => 8, "rd" => 1, "w" => 75.0},
+        {"k" => bench, "r" => 7, "rd" => 1, "w" => 28.0}
+    ]});
+    Store.appendHistory({"id" => "A", "start" => 1797100000, "dur" => 3000, "sets" => [
+        {"k" => "A.squat", "r" => 7, "rd" => 1, "w" => 80.0},
+        {"k" => bench, "r" => 6, "rd" => 1, "w" => 30.0},     // round 1 on dumbbells,
+        {"k" => barbell, "r" => 8, "rd" => 2, "w" => 60.0}    // then swapped for the barbell
+    ]});
+    var w = new Workout("A");
+    Test.assertEqual(w.lastWeightOf("A.squat"), 80.0);   // the newest session wins
+    Test.assertEqual(w.lastWeightOf(bench), 28.0);       // partly swapped: the session before, as for its last reps
+    Test.assertEqual(w.lastWeightOf(barbell), 60.0);
+    Test.assert(w.lastWeightOf("A.rowing-buste-supporte") == null);
     return true;
 }
 
@@ -382,6 +500,7 @@ function testPartialSwapLeavesPlannedExerciseAlone(logger as Test.Logger) as Boo
     var alt = "A.squat~presse-a-cuisses";
     Store.setWeight(key, 100.0);
     Store.setLast(key, [7, 7, 7] as Array<Number>);
+    Store.setLastWeight(key, 95.0);   // last session at 95 kg, raised to 100 since
 
     var w = new Workout("A");
     logReps(w, key, [6]);            // round 1 done on the planned exercise
@@ -395,6 +514,8 @@ function testPartialSwapLeavesPlannedExerciseAlone(logger as Test.Logger) as Boo
     Test.assertEqual((Store.getLast(key) as Array<Number>)[0], 7);   // not overwritten by the partial 6
     Test.assertEqual((Store.getLast(key) as Array<Number>).size(), 3);
     Test.assertEqual((Store.getLast(alt) as Array<Number>).size(), 2);
+    Test.assertEqual(Store.getLastWeight(key), 95.0);   // nor its last weight by the partial 100 kg
+    Test.assertEqual(Store.getLastWeight(alt), 0.0);
     return true;
 }
 
