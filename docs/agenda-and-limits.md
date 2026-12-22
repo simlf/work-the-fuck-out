@@ -11,7 +11,7 @@ up to 10 items of three kinds:
   sandals; rejected next to `distance_m`) and `required` (default false, see "Foundation and bonus" below).
 - `cardio`: any other planned session: other cardio (for example when the legs are tired after heavy
   squats), and non-cardio bonus sessions told apart by `modality`.
-  `modality` (skierg, bike, indoor-bike, elliptical, stairs, rower, yoga, mobility, class, other; `yoga`
+  `modality` (swim, skierg, bike, indoor-bike, elliptical, stairs, rower, yoga, mobility, class, other; `yoga`
   also covers Pilates, `mobility` stretching, `class` a group class such as RPM or Hyrox),
   `duration_min` or `distance_m` (exactly one, same limits as runs: 1..600 min, 1..100000 m; with `steps`
   both may be left out), optional `name`, `target` (`zone` 1..5, `hr_bpm` `[low, high]`; no pace),
