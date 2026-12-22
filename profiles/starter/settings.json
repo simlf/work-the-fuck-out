@@ -1,7 +1,7 @@
 {
   "_doc": "Settings of this profile. Everything the tools, the watch build and the Worker take from a person lives here or next to it (program.json, loads.json, week_template.json, agendas/). Copy a profile with `mise run profile:new NAME`; select one with WTFO_PROFILE in mise.local.toml. app_id is this profile's Connect IQ app id (32 hex characters), unique to it.",
   "app_id": "f92643665f8b4eb8acd87cc56b42d903",
-  "app_name": "Muscu",
+  "app_name": "WTFO",
   "watch_models": [
     "fr965"
   ],
