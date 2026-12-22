@@ -435,18 +435,23 @@ describe("agenda", () => {
   });
 
   describe("cardio items", () => {
-    const MODALITIES = ["skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "yoga", "mobility", "class", "other"];
+    const MODALITIES = ["swim", "skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "yoga", "mobility", "class", "other"];
     const cardio = (extra: Record<string, unknown> = {}) => ({ kind: "cardio", modality: "bike", duration_min: 30, ...extra });
     const bad = async (items: unknown[]) => (await putAgenda({ days: [{ date: "2026-12-03", items }] })).status;
 
     it("accepts every modality and serves it unchanged to the watch, with defaults filled", async () => {
-      const items = MODALITIES.map((modality) => cardio({ modality }));
-      expect(await (await putAgenda({ days: [{ date: "2026-12-03", items }] })).json()).toEqual({ days: 1, items: MODALITIES.length });
-      const t = await today("2026-12-03");
-      expect(t.items).toHaveLength(MODALITIES.length);
-      t.items.forEach((it: any, i: number) => {
-        expect(it).toEqual({ kind: "cardio", id: `2026-12-03-cardio-${i + 1}`, modality: MODALITIES[i], duration_min: 30, required: false });
-      });
+      // a day holds at most MAX_ITEMS_PER_DAY items, so the modalities are split over two days
+      const days = [MODALITIES.slice(0, 10), MODALITIES.slice(10)].map((mods, d) => ({
+        date: `2026-12-0${3 + d}`, mods, items: mods.map((modality) => cardio({ modality })),
+      }));
+      expect(await (await putAgenda({ days: days.map(({ date, items }) => ({ date, items })) })).json()).toEqual({ days: 2, items: MODALITIES.length });
+      for (const { date, mods } of days) {
+        const t = await today(date);
+        expect(t.items).toHaveLength(mods.length);
+        t.items.forEach((it: any, i: number) => {
+          expect(it).toEqual({ kind: "cardio", id: `${date}-cardio-${i + 1}`, modality: mods[i], duration_min: 30, required: false });
+        });
+      }
     });
 
     it("keeps every optional field, accepts distance, and reads back through agenda, today and context", async () => {
@@ -467,7 +472,7 @@ describe("agenda", () => {
     });
 
     it("rejects a bad modality, a bad extent, a bad target and unknown keys with 400, never clamping", async () => {
-      expect(await bad([cardio({ modality: "swim" })])).toBe(400);
+      expect(await bad([cardio({ modality: "diving" })])).toBe(400);
       expect(await bad([{ kind: "cardio", duration_min: 30 }])).toBe(400);               // no modality
       expect(await bad([cardio({ distance_m: 5000 })])).toBe(400);                       // both extents
       expect(await bad([{ kind: "cardio", modality: "bike" }])).toBe(400);               // no extent
@@ -1015,6 +1020,12 @@ describe("runs", () => {
     expect((await call("/v1/runs?from=2026-11-01", { headers: WATCH })).status).toBe(403);
   });
 
+  it("records a swim imported from the Garmin app", async () => {
+    const res = await post({ kind: "cardio", modality: "swim", date: "2026-11-14", duration_s: 2400, avg_hr: 122, source: "garmin", garmin_activity_id: "998877" });
+    expect(res.status).toBe(201);
+    expect((await runs("?from=2026-11-14&to=2026-11-14"))[0]).toMatchObject({ kind: "cardio", modality: "swim", duration_s: 2400, avg_hr: 122, source: "garmin", garmin_activity_id: "998877" });
+  });
+
   it("stores a run and a cardio session and reads them back by local date range", async () => {
     const a = await post({ ...RUN, source: "garmin", garmin_activity_id: 22334455667, note: "felt good" });
     expect(a.status).toBe(201);
@@ -1216,7 +1227,7 @@ describe("runs", () => {
       ["pace too slow", { ...RUN, avg_pace_s_per_km: 3601 }],
       ["modality on a run", { ...RUN, modality: "bike" }],
       ["cardio without modality", { kind: "cardio", date: D, duration_s: 600 }],
-      ["cardio with unknown modality", { kind: "cardio", modality: "swim", date: D, duration_s: 600 }],
+      ["cardio with unknown modality", { kind: "cardio", modality: "diving", date: D, duration_s: 600 }],
       ["pace on cardio", { kind: "cardio", modality: "bike", date: D, duration_s: 600, avg_pace_s_per_km: 300 }],
       ["unknown source", { ...RUN, source: "strava" }],
       ["garmin id with spaces", { ...RUN, garmin_activity_id: "a b" }],
