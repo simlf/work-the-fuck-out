@@ -1026,6 +1026,58 @@ describe("runs", () => {
     expect((await runs("?from=2026-11-14&to=2026-11-14"))[0]).toMatchObject({ kind: "cardio", modality: "swim", duration_s: 2400, avg_hr: 122, source: "garmin", garmin_activity_id: "998877" });
   });
 
+  describe("run facts", () => {
+    const FACTS = {
+      training_load: 62, hr_zone_s: [120, 1500, 900, 180, 0], hr_zone_bpm: [120, 140, 155, 170, 190],
+      rpe: 6, feel: 2, elevation_gain_m: 85, avg_cadence_spm: 172,
+    };
+
+    it("stores them and returns them from /v1/runs and /v1/context as numbers and arrays", async () => {
+      expect((await post({ ...RUN, ...FACTS })).status).toBe(201);
+      expect((await runs())[0]).toMatchObject(FACTS);
+      const ctx = (await (await call("/v1/context", { headers: AGENT })).json()) as any;
+      expect(ctx.runs[0]).toMatchObject(FACTS);
+    });
+
+    it("are null when the sender gave none", async () => {
+      await post(RUN);
+      expect((await runs())[0]).toMatchObject({
+        training_load: null, hr_zone_s: null, hr_zone_bpm: null, rpe: null, feel: null, elevation_gain_m: null, avg_cadence_spm: null,
+      });
+    });
+
+    it("rejects wrong types, ranges and array shapes with 400", async () => {
+      const bad = async (extra: object) => (await post({ ...RUN, ...extra })).status;
+      for (const extra of [
+        { rpe: 0 }, { rpe: 11 }, { rpe: 5.5 }, { rpe: "5" }, { feel: 0 }, { feel: 6 }, { training_load: -1 }, { training_load: 2001 },
+        { elevation_gain_m: -3 }, { elevation_gain_m: 1.5 }, { avg_cadence_spm: 10 }, { avg_cadence_spm: 400 },
+        { hr_zone_s: "1,2,3" }, { hr_zone_s: [100, 200] }, { hr_zone_s: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }, { hr_zone_s: [100, -1, 5] },
+        { hr_zone_s: [100, 1.5, 5] }, { hr_zone_s: [100, "5", 5] },
+        { hr_zone_bpm: [120, 140] }, { hr_zone_bpm: [120, 140, 300] }, { hr_zone_bpm: [120, 110, 150] },
+        { hr_zone_s: [100, 100, 100], hr_zone_bpm: [120, 140, 150, 160] },
+        { hr_zone_s: [2000, 800, 100] },
+      ]) expect([JSON.stringify(extra), await bad(extra)]).toEqual([JSON.stringify(extra), 400]);
+      expect(await runs("?from=2026-11-01")).toHaveLength(0);
+    });
+
+    it("a repeat fills only the empty facts and never overwrites a stored one", async () => {
+      const first = (await (await post({ ...RUN, garmin_activity_id: "g9", rpe: 4, feel: 3 })).json()) as any;
+      expect(first).toMatchObject({ rpe: 4, feel: 3, training_load: null });
+      const again = await post({ ...RUN, garmin_activity_id: "g9", rpe: 9, feel: 1, training_load: 55, hr_zone_s: [60, 1800, 600, 200, 40], hr_zone_bpm: [120, 140, 155, 170, 190] });
+      expect(again.status).toBe(200);
+      expect(await again.json()).toMatchObject({
+        id: first.id, duplicate: true, rpe: 4, feel: 3, training_load: 55, hr_zone_s: [60, 1800, 600, 200, 40], hr_zone_bpm: [120, 140, 155, 170, 190],
+      });
+      expect((await runs())[0]).toMatchObject({ rpe: 4, training_load: 55, hr_zone_s: [60, 1800, 600, 200, 40] });
+    });
+
+    it("a repeat with no facts leaves the run as it was, and an invalid repeat is still refused", async () => {
+      await post({ ...RUN, ...FACTS });
+      expect(await (await post(RUN)).json()).toMatchObject({ duplicate: true, ...FACTS });
+      expect((await post({ ...RUN, rpe: 99 })).status).toBe(400);
+    });
+  });
+
   it("stores a run and a cardio session and reads them back by local date range", async () => {
     const a = await post({ ...RUN, source: "garmin", garmin_activity_id: 22334455667, note: "felt good" });
     expect(a.status).toBe(201);
