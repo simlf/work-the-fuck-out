@@ -1026,7 +1026,6 @@ describe("runs", () => {
     expect((await runs("?from=2026-11-14&to=2026-11-14"))[0]).toMatchObject({ kind: "cardio", modality: "swim", duration_s: 2400, avg_hr: 122, source: "garmin", garmin_activity_id: "998877" });
   });
 
-  // Source: the run-facts part of the approved plan (keep what intervals.icu knows about a run).
   describe("run facts", () => {
     const FACTS = {
       training_load: 62, hr_zone_s: [120, 1500, 900, 180, 0], hr_zone_bpm: [120, 140, 155, 170, 190],
