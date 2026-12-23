@@ -12,11 +12,18 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
   agenda cardio), `distance_m` (0..200000), `avg_hr`, `max_hr` (30..250, max >= avg), `avg_pace_s_per_km`
   (runs only, 60..3600), `source` (`garmin`, `watch`, `manual`; default `watch` for the watch token, `manual`
   for the agent), `garmin_activity_id` (1..32 of letters, digits, `_`, `-`; a number is accepted),
-  `note` (max 500). Returns 201 with the stored record, `planned` and `agenda_item_id`.
+  `note` (max 500), and these run facts, as a training platform such as intervals.icu holds them:
+  `training_load` (integer 0..2000), `hr_zone_s` (seconds spent in each heart-rate zone, zone 1 first) and
+  `hr_zone_bpm` (that day's upper bound of each zone in bpm, not decreasing), both arrays of 3..10 integers
+  (seconds 0..86400 adding up to at most `duration_s`, bpm 30..250) and, when both are sent, of the same length;
+  `rpe` (rated effort, 1..10), `feel` (1 best .. 5 worst), `elevation_gain_m` (0..10000), `avg_cadence_spm`
+  (30..300). All are `null` when never sent. Returns 201 with the stored record, `planned` and `agenda_item_id`.
 - Idempotent: the same `garmin_activity_id`, or the same `date` + `start_time` + `kind`, is the same
-  activity. A repeat returns 200 with `duplicate: true` and the first record; nothing is overwritten.
+  activity. A repeat returns 200 with `duplicate: true` and the first record; no stored value is overwritten.
+  The one exception is the run facts above: a repeat fills those still `null` and leaves the others, so a daily
+  job can backfill runs recorded before the facts existed.
 - `GET /v1/runs?from=YYYY-MM-DD&to=YYYY-MM-DD` (agent token only; local dates, inclusive; default the last
-  28 days; at most 366 days), newest first.
+  28 days; at most 366 days), newest first, run facts included.
 
 Dates are local calendar dates (the Worker's time zone, default Europe/Paris) of the moment the activity **started**; the watch sends its own
 date. A run that starts at 23:50 and ends after midnight belongs to the day it started. If a sender gives
@@ -44,5 +51,8 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 ```json
 {"kind": "cardio", "modality": "skierg", "date": "2026-12-03", "start_time": "18:05", "duration_s": 1800,
  "avg_hr": 131, "source": "garmin", "garmin_activity_id": "22334455667"}
+{"kind": "run", "date": "2026-12-05", "start_time": "09:10", "duration_s": 2400, "avg_hr": 141, "training_load": 48,
+ "hr_zone_s": [60, 1500, 700, 140, 0], "hr_zone_bpm": [122, 141, 156, 171, 190], "rpe": 5, "feel": 2,
+ "elevation_gain_m": 40, "avg_cadence_spm": 170, "source": "garmin", "garmin_activity_id": "11223344556"}
 ```
 

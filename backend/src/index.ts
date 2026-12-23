@@ -858,11 +858,31 @@ type RunIn = {
   source: string;
   garmin_activity_id: string | null;
   note: string | null;
+} & RunFacts;
+
+// Facts a training platform adds to a run. The two zone arrays are stored as JSON text.
+type RunFacts = {
+  training_load: number | null;
+  hr_zone_s: number[] | null;
+  hr_zone_bpm: number[] | null;
+  rpe: number | null;
+  feel: number | null;
+  elevation_gain_m: number | null;
+  avg_cadence_spm: number | null;
 };
+
+const FACT_COLS = ["training_load", "hr_zone_s", "hr_zone_bpm", "rpe", "feel", "elevation_gain_m", "avg_cadence_spm"] as const;
+const ZONES_MIN = 3;
+const ZONES_MAX = 10;
+
+function intArray(v: unknown, field: string, min: number, max: number): number[] {
+  if (!Array.isArray(v) || v.length < ZONES_MIN || v.length > ZONES_MAX) throw new BadRequest(`${field} must be an array of ${ZONES_MIN}..${ZONES_MAX} integers`);
+  return v.map((x, i) => int(x, `${field}[${i}]`, min, max));
+}
 
 const RUN_KEYS = [
   "date", "start_time", "started_at", "kind", "modality", "duration_s", "distance_m", "avg_hr", "max_hr",
-  "avg_pace_s_per_km", "source", "garmin_activity_id", "note",
+  "avg_pace_s_per_km", "source", "garmin_activity_id", "note", ...FACT_COLS,
 ];
 
 // Strict: unknown keys and out-of-range values are rejected, never clamped.
@@ -905,6 +925,12 @@ function parseRunIn(b: Record<string, unknown>, role: Role): RunIn {
   const maxHr = optional(b.max_hr, (x) => int(x, "max_hr", 30, 250));
   if (avgHr !== null && maxHr !== null && maxHr < avgHr) throw new BadRequest("max_hr must be >= avg_hr");
 
+  const zoneS = optional(b.hr_zone_s, (x) => intArray(x, "hr_zone_s", 0, 86400));
+  const zoneBpm = optional(b.hr_zone_bpm, (x) => intArray(x, "hr_zone_bpm", 30, 250));
+  if (zoneS && zoneBpm && zoneS.length !== zoneBpm.length) throw new BadRequest("hr_zone_s and hr_zone_bpm must have the same length");
+  if (zoneBpm && zoneBpm.some((x, i) => i > 0 && x < zoneBpm[i - 1])) throw new BadRequest("hr_zone_bpm must not decrease");
+  if (zoneS && zoneS.reduce((a, x) => a + x, 0) > duration) throw new BadRequest("hr_zone_s adds up to more than duration_s");
+
   let garmin: string | null = null;
   if (b.garmin_activity_id !== undefined && b.garmin_activity_id !== null) {
     const g = typeof b.garmin_activity_id === "number" ? String(b.garmin_activity_id) : b.garmin_activity_id;
@@ -931,6 +957,13 @@ function parseRunIn(b: Record<string, unknown>, role: Role): RunIn {
     source,
     garmin_activity_id: garmin,
     note: optional(b.note, (x) => str(x, "note", 500)),
+    training_load: optional(b.training_load, (x) => int(x, "training_load", 0, 2000)),
+    hr_zone_s: zoneS,
+    hr_zone_bpm: zoneBpm,
+    rpe: optional(b.rpe, (x) => int(x, "rpe", 1, 10)),
+    feel: optional(b.feel, (x) => int(x, "feel", 1, 5)),
+    elevation_gain_m: optional(b.elevation_gain_m, (x) => int(x, "elevation_gain_m", 0, 10000)),
+    avg_cadence_spm: optional(b.avg_cadence_spm, (x) => int(x, "avg_cadence_spm", 30, 300)),
   };
 }
 
@@ -950,14 +983,37 @@ type RunRow = {
   planned: number;
   agenda_item_id: string | null;
   note: string | null;
-};
+} & { [K in keyof RunFacts]: K extends "hr_zone_s" | "hr_zone_bpm" ? string | null : RunFacts[K] };
 
 const RUN_COLS =
-  "id, date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, planned, agenda_item_id, note";
+  "id, date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, planned, agenda_item_id, note, " +
+  FACT_COLS.join(", ");
 
 function runOut(r: RunRow) {
-  const { planned, ...rest } = r;
-  return { ...rest, planned: planned === 1 };
+  const { planned, hr_zone_s, hr_zone_bpm, ...rest } = r;
+  return {
+    ...rest,
+    hr_zone_s: hr_zone_s === null ? null : (JSON.parse(hr_zone_s) as number[]),
+    hr_zone_bpm: hr_zone_bpm === null ? null : (JSON.parse(hr_zone_bpm) as number[]),
+    planned: planned === 1,
+  };
+}
+
+const factValue = (r: RunIn, k: (typeof FACT_COLS)[number]) => {
+  const v = r[k];
+  return Array.isArray(v) ? JSON.stringify(v) : v;
+};
+
+// A repeat of a known activity never changes a stored value; it only fills the facts still empty, so a later job can
+// backfill runs recorded before these columns existed. Returns the row as stored afterwards.
+async function fillEmptyFacts(db: D1Database, known: RunRow, r: RunIn): Promise<RunRow> {
+  const cols = FACT_COLS.filter((k) => known[k] === null && r[k] !== null);
+  if (cols.length === 0) return known;
+  await db
+    .prepare(`UPDATE runs SET ${cols.map((k) => `${k} = COALESCE(${k}, ?)`).join(", ")} WHERE id = ?`)
+    .bind(...cols.map((k) => factValue(r, k)), known.id)
+    .run();
+  return (await db.prepare(`SELECT ${RUN_COLS} FROM runs WHERE id = ?`).bind(known.id).first<RunRow>())!;
 }
 
 // ---- matching rule ----
@@ -1075,25 +1131,25 @@ async function findRun(db: D1Database, r: RunIn): Promise<RunRow | null> {
 }
 
 // Idempotent: the same garmin_activity_id, or the same date + start_time + kind, is the same activity; the first
-// record wins and a repeat returns it with duplicate: true (200), nothing is overwritten.
+// record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts are filled.
 app.post("/v1/runs", ANY, async (c) => {
   const r = parseRunIn(await body(c), c.get("role"));
   const db = c.env.DB;
   const dup = await findRun(db, r);
-  if (dup) return c.json({ ...runOut(dup), duplicate: true }, 200);
+  if (dup) return c.json({ ...runOut(await fillEmptyFacts(db, dup, r)), duplicate: true }, 200);
 
   const inserted = await db
     .prepare(
-      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, received_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, received_at, ${FACT_COLS.join(", ")})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${FACT_COLS.map(() => "?").join(", ")})
        ON CONFLICT DO NOTHING RETURNING id`,
     )
-    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, nowIso())
+    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, nowIso(), ...FACT_COLS.map((k) => factValue(r, k)))
     .first<{ id: number }>();
   if (!inserted) {
     // lost a race with the same activity
     const again = await findRun(db, r);
-    if (again) return c.json({ ...runOut(again), duplicate: true }, 200);
+    if (again) return c.json({ ...runOut(await fillEmptyFacts(db, again, r)), duplicate: true }, 200);
     throw new Error("run insert conflicted but no existing row was found");
   }
 

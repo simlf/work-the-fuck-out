@@ -1,7 +1,7 @@
 # The wtfo CLI
 
 ```sh
-cli/wtfo context --days 28     # plan, next session, recent workouts, progress, health
+cli/wtfo context --days 28     # plan, next session, recent workouts, runs (with load, heart-rate zones, effort), progress, health
 cli/wtfo plan push --note "…"  # compile the active profile's program and upload it as a new plan version
 cli/wtfo workouts --since 2026-11-01
 cli/wtfo health set 2026-11-27 metrics.json
