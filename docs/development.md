@@ -45,3 +45,18 @@ CI (GitHub Actions) runs everything except the watch suite, which needs the Garm
 and the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
 `screencapture -l <id>`.
 
+## README screenshots
+
+The watch screens in `docs/assets/watch-*.png` come from the demo build on the author's profile, signed with the
+throwaway test key so no key is decrypted. The starter profile starts every load at 0, so its screens show `poids ?`.
+
+```sh
+export WTFO_PROFILE=author WTFO_KEY=.keys/test.der
+python3 tools/build_program.py && tools/make-key.sh --test
+tools/ciq.sh watch/demo.jungle build/muscu-demo.prg -w
+"$(cat "$HOME/Library/Application Support/Garmin/ConnectIQ/current-sdk.cfg")/bin/monkeydo" build/muscu-demo.prg fr965
+```
+
+The autopilot moves on every 3 s. Capture the window during each step with `screencapture -o -l <id>`, then cut the
+round display out (454 px, 908 px in a Retina capture) to a 440 px PNG, twice the 220 px the README shows, with a
+transparent outside.

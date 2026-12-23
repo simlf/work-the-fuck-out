@@ -19,6 +19,23 @@ Gym sessions on a Garmin watch, with an API any AI agent can read to adjust your
 
 What the project is for, and what it refuses to become, is in [VISION.md](VISION.md).
 
+## On the watch
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/watch-warm-up.png" width="220" alt="Watch screen: warm-up drill Corde a sauter (ou shadow boxing), a green ring around a 0:28 countdown, START stop."><br><sub>Warm-up drills on a timer</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/watch-ramp-up.png" width="220" alt="Watch screen: A1 Montee 1/3, Developpe couche halteres 14 kg/main x6, 50% de 30 kg/main."><br><sub>Ramp-up sets from today's load</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/watch-working-set.png" width="220" alt="Watch screen: A1a Superset tour 1/3, Tractions lestees 5-7 reps at +7.5 kg, RIR 2-3."><br><sub>Supersets with reps, load and RIR</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/assets/watch-reps.png" width="220" alt="Watch screen: Reps faites ? for Tractions lestees, 7, cible 5-7 @ +7.5 kg, START ok."><br><sub>Log the reps you did</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/watch-rest.png" width="220" alt="Watch screen: REPOS, a 0:13 countdown inside a blue ring, then Developpe couche halteres 30 kg/main."><br><sub>Rest timer, then what comes next</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/watch-swap.png" width="220" alt="Watch screen: Quel exercice ? menu listing Squat and Rowing buste supporte."><br><sub>Machine taken? Swap the exercise</sub></td>
+  </tr>
+</table>
+
+Taken in the Connect IQ simulator on a Forerunner 965, with the demo build and the author's profile. The app's labels are in French.
+
 ## Quick start
 
 Needs [mise](https://mise.jdx.dev) (`brew install mise`), Docker (OrbStack works) and, to build the watch app, the Garmin SDK Manager with the device files.
