@@ -117,7 +117,7 @@ description = "Show the active profile and its settings"
 run = "python3 tools/wtfo_profile.py get name app_id app_name watch_models timezone signing_key.source"
 
 [tasks.deploy]
-description = "Deploy the Worker to Cloudflare with the active profile's timezone (needs wrangler login and a D1 database id in backend/wrangler.jsonc)"
+description = "Deploy the Worker to Cloudflare with the active profile's timezone; apply new D1 migrations first, it does not (docs/run-your-own.md). Needs wrangler login and a D1 database id in backend/wrangler.jsonc"
 depends = ["backend-deps"]
 dir = "backend"
 run = 'TZ_NAME=$(python3 ../tools/wtfo_profile.py get timezone) && npx wrangler deploy --var "TIMEZONE:$TZ_NAME"'
