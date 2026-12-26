@@ -79,16 +79,43 @@ class CompileProgramTest(unittest.TestCase):
         self.assertIn("sandals", why)
         self.assertIn("calf", why.lower())
 
+    def test_c_has_a_knee_flexion_hamstring_lift_and_no_hip_thrust(self):
+        # Overlap audit, 2026-12-26: no session curled the hamstrings; the C3 hip thrust became a seated leg curl.
+        ex = self.sessions["C"][0]["ex"]
+        curl = ex["C.leg-curl-assis"]
+        self.assertEqual((curl["n"], curl["lo"], curl["hi"], curl["inc"], curl["w0"]), ("Leg curl assis", 10, 12, 5, 0))
+        self.assertEqual([k for k, e in ex.items() if "hip thrust" in e["n"].lower()], [])
+        c3 = [s for s in self.sessions["C"][0]["steps"] if s["t"] == "i" and s["b"] == "C3"][0]
+        self.assertEqual(c3["xs"][0], "C.leg-curl-assis")
+        self.assertNotIn("Hip thrust", LOADS)
+
+    def test_b3_triceps_lift_is_overhead_and_starts_calibrated_from_zero(self):
+        # Overlap audit, 2026-12-26 (Maeo 2023): overhead loads the long head more, at lighter loads.
+        ex = self.sessions["B"][0]["ex"]["B.extension-triceps-nuque-poulie"]
+        self.assertEqual(ex["n"], "Extension triceps nuque poulie")
+        self.assertEqual((ex["inc"], ex["w0"]), (2.5, 0))   # never converted from the pushdown weight
+        self.assertNotIn("Extension triceps poulie", LOADS)
+
+    def test_c4_hold_is_per_side_and_its_alternatives_are_not(self):
+        # Overlap audit, 2026-12-26: side plank, 30 s a side; alternatives inherit per_side unless they say so.
+        ex = self.sessions["C"][0]["ex"]["C.gainage-lateral"]
+        self.assertEqual((ex["n"], ex["hold"]), ("Gainage lateral", 30))
+        self.assertTrue(ex["ps"])
+        alts = {k: e for k, e in self.sessions["C"][0]["ex"].items() if k.startswith("C.gainage-lateral~")}
+        self.assertEqual(sorted(e["n"] for e in alts.values()), ["Hollow hold", "Planche"])
+        self.assertTrue(all(not e.get("ps") for e in alts.values()))
+
     def test_watch_strings_have_no_accents(self):
         for session, _ in self.sessions.values():
             blob = json.dumps(session, ensure_ascii=False)
             self.assertTrue(blob.isascii(), session["id"])
 
-    def test_general_warmup_runs_twice_then_specific(self):
+    def test_general_warmup_runs_once_then_specific(self):
+        # Overlap audit, 2026-12-26: one round instead of two saves 2 min 20 s per session.
         steps = self.sessions["A"][0]["steps"]
         warm = [s for s in steps if s["b"] == "W"]
-        self.assertEqual(len(warm), 2 * 5 + 4)   # A: 3 specific drills + short foot
-        self.assertEqual(warm[0]["lbl"], "Echauffement 1/2")
+        self.assertEqual(len(warm), 5 + 4)   # A: 3 specific drills + short foot
+        self.assertEqual(warm[0]["lbl"], "Echauffement 1/1")
         self.assertEqual(warm[-1]["lbl"], "Echauffement specifique")
         self.assertEqual(warm[0]["d"], 30)  # rope is timed
 
@@ -144,8 +171,8 @@ class CompileProgramTest(unittest.TestCase):
         self.assertNotIn("inc", ex["A.releves-de-genoux-suspendu"])
 
     def test_holds_have_no_rep_range(self):
-        ex = self.sessions["C"][0]["ex"]["C.planche"]
-        self.assertEqual(ex["hold"], 45)
+        ex = self.sessions["C"][0]["ex"]["C.gainage-lateral"]
+        self.assertEqual(ex["hold"], 30)
         self.assertNotIn("lo", ex)
 
     def test_straight_blocks_in_bonus_sessions(self):
@@ -251,10 +278,11 @@ class AlternativesTest(unittest.TestCase):
 
     def test_hold_alternatives_stay_holds(self):
         ex = self.sessions["C"][0]["ex"]
-        self.assertEqual(ex["C.planche~hollow-hold"]["hold"], 30)      # differs from the 45 s plank
-        self.assertNotIn("lo", ex["C.planche~hollow-hold"])
+        self.assertEqual(ex["C.gainage-lateral~planche"]["hold"], 45)      # differs from the 30 s side hold
+        self.assertNotIn("lo", ex["C.gainage-lateral~planche"])
+        self.assertNotIn("hold", ex["C.gainage-lateral~hollow-hold"])      # 30 s like the original
         self.assertNotIn("hold", self.sessions["B"][0]["ex"]["B.hollow-hold~planche"])  # 30 s like the original
-        self.assertEqual(ex["C.planche~gainage-lateral"]["ps"], 1)
+        self.assertEqual(self.sessions["B"][0]["ex"]["B.hollow-hold~gainage-lateral"]["ps"], 1)
 
     def test_steps_and_original_entries_unchanged_by_alternatives(self):
         # Alternatives are extra data: the steps and every planned exercise's loads stay identical.
@@ -280,7 +308,7 @@ class AlternativesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate alternative"):
             compile_with([{"name": "Hack", "category_hint": "SQUAT", "inc": 5}, {"name": "Hack", "category_hint": "SQUAT", "inc": 5}])
         with self.assertRaisesRegex(ValueError, "needs reps_min and reps_max"):
-            compile_with([{"name": "Dead bug", "category_hint": "CORE", "inc": 0, "reps_min": 10}], "Planche")
+            compile_with([{"name": "Dead bug", "category_hint": "CORE", "inc": 0, "reps_min": 10}], "Gainage lateral")
 
 
 if __name__ == "__main__":

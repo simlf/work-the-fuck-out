@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
-# The tests fixture is the author's profile (49-step session A, the committed agenda), whatever profile is active.
+# The tests fixture is the author's profile (44-step session A, the committed agenda), whatever profile is active.
 os.environ["WTFO_PROFILE"] = "author"
 CLI = Path(__file__).resolve().parent / "wtfo"
 _loader = importlib.machinery.SourceFileLoader("wtfo_cli", str(CLI))
@@ -451,7 +451,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(shown["version"], pushed["version"])
         self.assertEqual(shown["note"], "e2e")
         session = ok("session", "A")
-        self.assertEqual(len(session["steps"]), 49)
+        self.assertEqual(len(session["steps"]), 44)
         self.assertEqual(ok("plan", "source")["source"]["program"], "fullbody_abc_v2")
 
     def test_2_watch_upload_shows_in_context(self):

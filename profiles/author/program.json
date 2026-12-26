@@ -13,7 +13,11 @@
     "rir = reps in reserve target on the LAST working set. Earlier sets stay at 2-3 RIR.",
     "side_rest_s = optional pause in seconds between the two sides of one per_side set (planned exercise only, never its alternatives): the watch times it as a blue REPOS countdown that vibrates at its end, then waits for the second side. It is already inside est_work_s. Notes are not shown on the watch. alternatives = optional list on an exercise: same muscle group, different equipment, for when a machine is taken. The watch swaps the exercise for the rest of the session. Each alternative needs its own inc (0 = bodyweight) and optional start/added, so it never touches the original's loads.json progression. reps_min/reps_max/hold_s/per_side/est_work_s default to the original's.",
     "Calf and foot work (added 2026-12-01): the owner runs in barefoot sandals (since about mid-October 2026) and walks daily in barefoot shoes, which loads the calf-Achilles complex and the foot arch far more than cushioned shoes. Calf and foot strengthening therefore runs twice a week: B = 'Mollets' (standing, straight knee, gastrocnemius, dumbbell per hand on a step, 3 s lowering) in the B3 superset; C = 'Mollets assis' (bent knee, soleus, 3 s lowering) in the C3 superset plus 'Releve tibial' in the C warm-up; 'Short foot' (foot arch) is in the A warm-up. The calf raises sit on B and C, never on A, so the easy run the day after A (Tuesday) does not follow calf work. Do not remove them or move them to the day before the easy run. Slow lowering is the point: add load only when all sets are clean at the top of the range, and drop the session's calf work on any unusual pain in the foot, calf or Achilles tendon (cut, do not catch up). They were folded into supersets (B3 and C3 became three-exercise supersets, C3 rest 90 -> 60 s because each lift now rests during two other exercises) so session length stays inside target_duration_min (owner: never above one hour, ideal 50 min). Bench press is the DUMBBELL press (owner decision 2026-12-01, 30 kg per hand x 6); the barbell is an alternative.",
-    "B2 reworked (2026-12-10): the owner found in the B2 superset that cardio gave out before the legs, so the Bulgarian split squat could not get heavier. Squat bulgare now comes first in B2 (6-8 per side, was 8-10; est_work_s stays 80 = two legs of about 25 s plus a 30 s pause between legs), Lat pulldown second; transition_s 15 -> 60 and rest_after_round_s 90 -> 75, so the next leg set starts 75 s after the pulldown instead of 15 s. Last set stays at 1 RIR. The key B.squat-bulgare and loads.json are unchanged, so the watch keeps the saved weight per dumbbell (per_hand, inc 2); load method is double progression from that saved weight, recalibrated per calibration_rule because the rep range changes, never a converted estimate. Evidence (abstract level for most): superset cost Myraunet 2025, Weakley 2017, Zhang 2025; counterpoint Garcia-Orea 2022; rest before heavy leg sets Rosa 2023, Grgic 2018, Schoenfeld 2016, Singer 2024; pause within a set Jukic 2020; single-leg vs two-leg and load Speirs 2016, Liao 2022, Rossi 2018, Lopez 2021. Unverified: no heart-rate study on the split squat; no superset study pairing a single-leg lift with a pulldown; the 30 s between legs is inferred from cluster-set studies on two-leg lifts; the owner's B2 heart rate and logged loads were not read."
+    "B2 reworked (2026-12-10): the owner found in the B2 superset that cardio gave out before the legs, so the Bulgarian split squat could not get heavier. Squat bulgare now comes first in B2 (6-8 per side, was 8-10; est_work_s stays 80 = two legs of about 25 s plus a 30 s pause between legs), Lat pulldown second; transition_s 15 -> 60 and rest_after_round_s 90 -> 75, so the next leg set starts 75 s after the pulldown instead of 15 s. Last set stays at 1 RIR. The key B.squat-bulgare and loads.json are unchanged, so the watch keeps the saved weight per dumbbell (per_hand, inc 2); load method is double progression from that saved weight, recalibrated per calibration_rule because the rep range changes, never a converted estimate. Evidence (abstract level for most): superset cost Myraunet 2025, Weakley 2017, Zhang 2025; counterpoint Garcia-Orea 2022; rest before heavy leg sets Rosa 2023, Grgic 2018, Schoenfeld 2016, Singer 2024; pause within a set Jukic 2020; single-leg vs two-leg and load Speirs 2016, Liao 2022, Rossi 2018, Lopez 2021. Unverified: no heart-rate study on the split squat; no superset study pairing a single-leg lift with a pulldown; the 30 s between legs is inferred from cluster-set studies on two-leg lifts; the owner's B2 heart rate and logged loads were not read.",
+    "C3 leg curl (2026-12-26): Hip thrust became Leg curl assis (LEG_CURL, 3x10-12, ramp 0.5x8, 1 RIR, inc 5 kg, calibrate from 0) because the program had no hamstring curl: hamstrings sat at about 3 weekly sets against 15 for glutes. Glutes go to about 12 weekly sets, hamstrings to about 6. Hip thrust leaves the plan and loads.json; Hip thrust machine, glute bridge and kickback stay out with it. Studies: Plotkin 2023 PMID 37877099 (hip thrust and squat grow the glutes alike, hamstrings little to none; correction 43017308 changes funding statements only); Kubo 2019 31230110; Maeo 2021 33009197 (seated curl +14% whole hamstrings against +9% prone in 12 weeks); Bourne 2017 27660368; Schoenfeld 2015 24978835; Neto 2020 32132843. Alternatives: Leg curl allonge machine, Leg curl ballon, Nordic curl 5-8. Unverified: the owner's logged sessions were not read, so real durations, cut blocks and stalls are unknown; studies were read as abstracts only; the weekly set tally is an agent classification; equipment in every gym the owner uses is unknown. No trial compares a hip thrust with a leg curl inside a full-body plan; Plotkin used untrained adults; both Maeo trials used 5 sets twice a week against 3 sets once a week here.",
+    "B3 overhead triceps (2026-12-26): Extension triceps poulie became Extension triceps nuque poulie (TRICEPS_EXTENSION, 10-15, 0 RIR), an overhead cable extension, to load the long head in a stretched position. Studies: Maeo 2023 35819335 (long head +28.5% overhead against +19.6% arm down, with loads 34 to 39% lower overhead); Brandao 2020 32149887; Baz-Valle 2022 35291645; counterpoint Kholinne 2018 29503079 (long head most active with the arm down). The load is calibrated from 0 in weeks of use and is never converted from the old pushdown weight, because overhead loads run about a third lighter. Both existing alternatives stay. Unverified: the owner's logged sessions were not read, so real durations, cut blocks and stalls are unknown; studies were read as abstracts only; the weekly set tally is an agent classification; equipment in every gym the owner uses is unknown. The trials used 5 sets twice a week; the counterpoint measured activity, not growth.",
+    "C4 side hold (2026-12-26): Planche 45 s became Gainage lateral (CORE, 30 s per side, per_side true) to train the side of the trunk; each set takes about 15 s longer than before, and the compiler counts one side only. Alternatives Planche (PLANK, 45 s) and Hollow hold (CORE, 30 s) are each per_side false because an alternative inherits per_side from the exercise it replaces unless it says otherwise. Studies, muscle activity only: Ekstrom 2007 18560185; Escamilla 2016 27302152; Calatayud 2017 28157133; Schoenfeld 2014 25325773. Unverified: the owner's logged sessions were not read, so real durations, cut blocks and stalls are unknown; studies were read as abstracts only; the weekly set tally is an agent classification; equipment in every gym the owner uses is unknown. The side hold rests on muscle-activity studies only; no growth or performance trial.",
+    "Warm-up one round (2026-12-26): warmup.general.rounds went from 2 to 1 and est_total_s from 280 to 140, saving 2 min 20 s per session; the specific warm-up per session is unchanged and the first working sets still ramp. Studies, mixed: Ribeiro 2014 25153744; Abad 2011 21544000; Iversen 2021 34125411; McCrary 2015 25694615. Unverified: the owner's logged sessions were not read, so real durations, cut blocks and stalls are unknown; studies were read as abstracts only; the weekly set tally is an agent classification; equipment in every gym the owner uses is unknown. Warm-up evidence is mixed, so go back to 2 rounds if the first working sets feel cold."
   ],
   "rotation_rule": "A -> B -> C -> A ... regardless of weekday. 3 sessions/week by default. A 4th session in a week is simply the next one in the rotation. Min 1 non-lifting day between two full body sessions where possible.",
   "progression": {
@@ -24,9 +28,9 @@
   },
   "warmup": {
     "general": {
-      "label": "Echauffement general (2 tours)",
-      "rounds": 2,
-      "est_total_s": 280,
+      "label": "Echauffement general (1 tour)",
+      "rounds": 1,
+      "est_total_s": 140,
       "steps": [
         {"name": "Corde a sauter (ou shadow boxing)", "category_hint": "CARDIO", "duration_s": 30},
         {"name": "World's greatest stretch", "category_hint": "WARM_UP", "reps": 4, "per_side": true, "est_work_s": 40},
@@ -186,7 +190,7 @@
                {"name": "Curl poulie basse", "category_hint": "CURL", "inc": 2.5, "start": 0},
                {"name": "Curl pupitre machine", "category_hint": "CURL", "inc": 2.5, "start": 0}
              ]},
-            {"name": "Extension triceps poulie", "category_hint": "TRICEPS_EXTENSION", "reps_min": 10, "reps_max": 15, "est_work_s": 40, "rir_last_set": 0,
+            {"name": "Extension triceps nuque poulie", "category_hint": "TRICEPS_EXTENSION", "reps_min": 10, "reps_max": 15, "est_work_s": 40, "rir_last_set": 0,
              "alternatives": [
                {"name": "Barre au front barre EZ", "category_hint": "TRICEPS_EXTENSION", "inc": 2.5, "start": 0},
                {"name": "Extension triceps haltere au-dessus de la tete", "category_hint": "TRICEPS_EXTENSION", "inc": 2, "start": 0}
@@ -267,12 +271,12 @@
         {
           "id": "C3", "type": "superset", "cut_priority": 2, "sets": 3, "transition_s": 15, "rest_after_round_s": 60,
           "exercises": [
-            {"name": "Hip thrust", "category_hint": "HIP_RAISE", "reps_min": 8, "reps_max": 12, "est_work_s": 40, "rir_last_set": 1,
+            {"name": "Leg curl assis", "category_hint": "LEG_CURL", "reps_min": 10, "reps_max": 12, "est_work_s": 40, "rir_last_set": 1,
              "ramp": [{"fraction": 0.5, "reps": 8}],
              "alternatives": [
-               {"name": "Hip thrust machine", "category_hint": "HIP_RAISE", "inc": 5, "start": 0},
-               {"name": "Glute bridge halteres", "category_hint": "HIP_RAISE", "inc": 2, "start": 0},
-               {"name": "Kickback fessier poulie", "category_hint": "HIP_RAISE", "inc": 2.5, "start": 0, "per_side": true}
+               {"name": "Leg curl allonge machine", "category_hint": "LEG_CURL", "inc": 5, "start": 0},
+               {"name": "Leg curl ballon", "category_hint": "LEG_CURL", "inc": 0},
+               {"name": "Nordic curl", "category_hint": "LEG_CURL", "reps_min": 5, "reps_max": 8, "inc": 0}
              ]},
             {"name": "Developpe epaules halteres assis", "category_hint": "SHOULDER_PRESS", "reps_min": 8, "reps_max": 12, "est_work_s": 40, "rir_last_set": 1,
              "alternatives": [
@@ -295,10 +299,10 @@
                {"name": "Elevations laterales poulie", "category_hint": "LATERAL_RAISE", "inc": 2.5, "start": 0},
                {"name": "Elevations laterales machine", "category_hint": "LATERAL_RAISE", "inc": 5, "start": 0}
              ]},
-            {"name": "Planche", "category_hint": "PLANK", "hold_s": 45,
+            {"name": "Gainage lateral", "category_hint": "CORE", "hold_s": 30, "per_side": true,
              "alternatives": [
-               {"name": "Hollow hold", "category_hint": "CORE", "hold_s": 30},
-               {"name": "Gainage lateral", "category_hint": "CORE", "hold_s": 30, "per_side": true}
+               {"name": "Planche", "category_hint": "PLANK", "hold_s": 45, "per_side": false},
+               {"name": "Hollow hold", "category_hint": "CORE", "hold_s": 30, "per_side": false}
              ]}
           ]
         }
