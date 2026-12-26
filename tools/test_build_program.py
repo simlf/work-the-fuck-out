@@ -105,6 +105,23 @@ class CompileProgramTest(unittest.TestCase):
         self.assertEqual(sorted(e["n"] for e in alts.values()), ["Hollow hold", "Planche"])
         self.assertTrue(all(not e.get("ps") for e in alts.values()))
 
+    def test_per_side_hold_is_estimated_for_both_sides(self):
+        # Overlap audit, 2026-12-26: the watch times both sides of the C4 side hold, so the estimate does too.
+        program = copy.deepcopy(PROGRAM)
+        c4 = [b for s in program["sessions"] if s["id"] == "C" for b in s["blocks"] if b["id"] == "C4"][0]
+        side = [e for e in c4["exercises"] if e["name"] == "Gainage lateral"][0]
+        base = dict((s["id"], m) for s, m in compile_program(program, LOADS))["C"]
+        side["per_side"] = False
+        one_side = dict((s["id"], m) for s, m in compile_program(program, LOADS))["C"]
+        self.assertAlmostEqual(base - one_side, 3 * 30 / 60)   # 3 sets x the second 30 s side
+
+    def test_new_exercises_carry_their_cue_notes(self):
+        # Approved spec: slow return on the leg curl, full stretch with the back to the cable on the overhead extension.
+        def note(name):
+            return [e["notes"] for s in PROGRAM["sessions"] for b in s["blocks"] for e in b["exercises"] if e["name"] == name][0]
+        self.assertIn("lent", note("Leg curl assis"))
+        self.assertIn("poulie", note("Extension triceps nuque poulie"))
+
     def test_watch_strings_have_no_accents(self):
         for session, _ in self.sessions.values():
             blob = json.dumps(session, ensure_ascii=False)

@@ -218,7 +218,9 @@ def estimate_s(session, raw_by_key):
             continue
         else:
             e = session["ex"][st["x"]]
-            total += e.get("hold") or raw_by_key[st["x"]].get("est_work_s", 40)
+            hold = e.get("hold")
+            # A per-side hold is timed once per side on the watch.
+            total += hold * (2 if "ps" in e else 1) if hold else raw_by_key[st["x"]].get("est_work_s", 40)
     return total
 
 

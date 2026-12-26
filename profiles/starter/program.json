@@ -649,6 +649,7 @@
               "reps_max": 15,
               "est_work_s": 40,
               "rir_last_set": 0,
+              "notes": "Etirement complet derriere la tete, coudes serres, dos tourne vers la poulie.",
               "alternatives": [
                 {
                   "name": "Barre au front barre EZ",
@@ -931,6 +932,7 @@
               "reps_max": 12,
               "est_work_s": 40,
               "rir_last_set": 1,
+              "notes": "Retour lent sur 3 s, sans laisser la charge retomber.",
               "ramp": [
                 {
                   "fraction": 0.5,
