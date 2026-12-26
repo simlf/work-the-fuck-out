@@ -313,8 +313,8 @@ function testAlternativesListed(logger as Test.Logger) as Boolean {
     var press = w.ex["A.squat~presse-a-cuisses"] as Dictionary;
     Test.assertEqual(press["lo"], 8);   // its own range wins
     var plank = new Workout("C");
-    Test.assertEqual((plank.ex["C.planche~gainage-lateral"] as Dictionary)["hold"], 30);
-    Test.assert(!(plank.ex["C.planche~gainage-lateral"] as Dictionary).hasKey("lo"));
+    Test.assertEqual((plank.ex["C.gainage-lateral~planche"] as Dictionary)["hold"], 45);
+    Test.assert(!(plank.ex["C.gainage-lateral~planche"] as Dictionary).hasKey("lo"));
     Test.assertEqual(w.originOf("A.squat~presse-a-cuisses"), "A.squat");
     Test.assertEqual((w.ex["A.squat~presse-a-cuisses"] as Dictionary)["n"], "Presse a cuisses");
     // From an alternative: the planned exercise comes first, the current one is left out.
@@ -462,6 +462,49 @@ function testBulgarianPausesThirtySecondsBetweenLegsThenLogsReps(logger as Test.
     v.mode = MODE_STEP;
     v.select();
     Test.assertEqual(v.mode, MODE_LOG);
+    return true;
+}
+
+// Overlap audit, 2026-12-26: the planned C4 side hold (Gainage lateral, 30 s a side) must time both sides.
+(:test)
+function testPerSideHoldTimesBothSides(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("C");
+    while (!((w.step()["t"] as String).equals("s") && (w.step()["x"] as String).equals("C.gainage-lateral"))) {
+        w.advance();
+    }
+    var v = new WorkoutView(w);
+    var idx = w.idx;
+
+    // Side one: a 30 s countdown that ends on the same set, not in a rest and not in the log.
+    v.select();
+    Test.assertEqual(v.mode, MODE_TIMER);
+    Test.assertEqual(v.totalS, 30);
+    v.select();
+    Test.assertEqual(v.mode, MODE_STEP);
+    Test.assertEqual(w.idx, idx);
+    Test.assert(v.legTwo);
+
+    // Side two: another 30 s countdown, then the rest of the set.
+    v.select();
+    Test.assertEqual(v.mode, MODE_TIMER);
+    Test.assertEqual(v.totalS, 30);
+    v.select();
+    Test.assertEqual(v.mode, MODE_REST);
+    v.nextStep();
+    Test.assert(!v.legTwo);
+
+    // An alternative that is not per side (the plank) times one hold only.
+    w.swapExercise("C.gainage-lateral", "C.gainage-lateral~planche", idx);
+    v.nextStep();
+    while (!((w.step()["t"] as String).equals("s") && (w.step()["x"] as String).equals("C.gainage-lateral~planche"))) {
+        w.advance();
+    }
+    v.mode = MODE_STEP;
+    v.select();
+    Test.assertEqual(v.totalS, 45);
+    v.select();
+    Test.assertEqual(v.mode, MODE_REST);
     return true;
 }
 
@@ -688,14 +731,14 @@ function testSwapAndSkipBlockDuringRestActOnNextBlock(logger as Test.Logger) as 
 function testRestFooterIsDroppedOnlyWhenTheListDoesNotFit(logger as Test.Logger) as Boolean {
     setUpStore();
     var w = new Workout("C");
-    w.setWeight("C.hip-thrust", 80.0);
+    w.setWeight("C.leg-curl-assis", 80.0);
     w.setWeight("C.developpe-epaules-halteres-assis", 16.0);
     w.setWeight("C.mollets-assis", 30.0);
     var v = restBeforeBlock(w, "C3");
     var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
     Test.assert(v.restFooterFits(dc, v.introAfterRest()));   // the planned C3, the fullest block
 
-    v.swap("C.hip-thrust", "C.hip-thrust~hip-thrust-machine");   // no saved load: "poids ?" and a longer ramp line
+    v.swap("C.leg-curl-assis", "C.leg-curl-assis~leg-curl-allonge-machine");   // no saved load: "poids ?" and a longer ramp line
     var ramp = v.previewLines(v.introAfterRest())[2];
     Test.assertEqual(ramp[1], "Montee 50%\u00A0x8");   // load not set: no "de ta charge", which wraps
     Test.assert(!v.restFooterFits(dc, v.introAfterRest()));

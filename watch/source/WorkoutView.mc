@@ -25,6 +25,7 @@ class WorkoutView extends WatchUi.View {
     var warned as Boolean = false;
     // Exercises with a side_rest_s (the Bulgarian) pause between their two legs: the first press ends leg one
     // and starts that rest (legPause); when it ends the same set waits for leg two (legTwo), and the next press logs reps.
+    // A per-side hold has no rest between sides: the first countdown ends on the same set (legTwo) and the next press times side two.
     var legPause as Boolean = false;
     var legTwo as Boolean = false;
     var ticker as Timer.Timer;
@@ -92,6 +93,13 @@ class WorkoutView extends WatchUi.View {
     function timerDone() as Void {
         var st = w.step();
         if ((st["t"] as String).equals("s")) {
+            if (w.exOf(st).hasKey("ps") && !legTwo) {
+                // Side one of a per-side hold is over: wait on the same set for side two, logging nothing yet.
+                legTwo = true;
+                mode = MODE_STEP;
+                WatchUi.requestUpdate();
+                return;
+            }
             var held = (System.getTimer() - countStartMs) / 1000;
             w.logSet(held > totalS ? totalS : held);
         }
@@ -507,7 +515,7 @@ class WorkoutView extends WatchUi.View {
         }
         var items = [
             [Graphics.FONT_XTINY, orange, label(st)],
-            [Graphics.FONT_SMALL, white, legTwo ? e["n"] + " : 2e jambe" : e["n"]],
+            [Graphics.FONT_SMALL, white, legTwo ? e["n"] + (e.hasKey("hold") ? " : 2e cote" : " : 2e jambe") : e["n"]],
             [Graphics.FONT_MEDIUM, white, target]
         ];
         var wt = w.weightOf(key);

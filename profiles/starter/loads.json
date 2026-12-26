@@ -62,7 +62,7 @@
     "start": 0,
     "per_hand": true
   },
-  "Extension triceps poulie": {
+  "Extension triceps nuque poulie": {
     "inc": 2.5,
     "start": 0
   },
@@ -78,7 +78,7 @@
     "start": 0,
     "per_hand": true
   },
-  "Hip thrust": {
+  "Leg curl assis": {
     "inc": 5,
     "start": 0
   },
