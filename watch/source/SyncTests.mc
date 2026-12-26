@@ -194,7 +194,7 @@ function testBuiltInProgramIsTheDefault(logger as Test.Logger) as Boolean {
     Test.assert(Program.version() == null);
     Test.assertEqual(Program.ids().size(), 5);
     assertList(Program.rotation(), ["A", "B", "C"]);
-    Test.assertEqual(Program.load("A")["steps"].size(), 44);
+    Test.assertEqual(Program.load("A")["steps"].size(), 49);
     return true;
 }
 
@@ -220,7 +220,7 @@ function testABigSessionSurvivesStorageIntact(logger as Test.Logger) as Boolean 
     Test.assertEqual(((back["ex"] as Dictionary)["A.squat"] as Dictionary)["lo"], ((original["ex"] as Dictionary)["A.squat"] as Dictionary)["lo"]);
     // a workout runs from the stored copy
     var w = new Workout("A");
-    Test.assertEqual(w.steps.size(), 44);
+    Test.assertEqual(w.steps.size(), 49);
     Test.assertEqual(w.planVersion, 5);
     Test.assertEqual(w.weightOf("A.developpe-couche-halteres"), 30.0);
     return true;
@@ -295,7 +295,7 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     assertList(Program.ids(), ["A", "B"]);
     assertList(Program.rotation(), ["B", "A"]);
     Test.assertEqual(Program.nameOf("B"), "Full Body B - Nouveau");
-    Test.assertEqual(new Workout("B").steps.size(), 43);
+    Test.assertEqual(new Workout("B").steps.size(), 48);
     // today's agenda
     var date = Fmt.localDate();
     Test.assertEqual(net.sent[3]["params"]["date"], date);
@@ -363,7 +363,7 @@ function testOfflineKeepsTheBuiltInProgramAndEverythingSaved(logger as Test.Logg
     Test.assert(Program.version() == null);
     Test.assertEqual(Program.ids().size(), 5);
     Test.assertEqual(sessionToDo(), "B");    // the rotation moved on after A
-    Test.assertEqual(new Workout("B").steps.size(), 43);
+    Test.assertEqual(new Workout("B").steps.size(), 48);
     Test.assertEqual(Store.pending().size(), 1);
     Test.assertEqual(Store.getWeight("A.squat", 0.0), 82.5);
     // back online: the waiting record goes up

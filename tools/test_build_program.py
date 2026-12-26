@@ -110,12 +110,11 @@ class CompileProgramTest(unittest.TestCase):
             blob = json.dumps(session, ensure_ascii=False)
             self.assertTrue(blob.isascii(), session["id"])
 
-    def test_general_warmup_runs_once_then_specific(self):
-        # Overlap audit, 2026-12-26: one round instead of two saves 2 min 20 s per session.
+    def test_general_warmup_runs_twice_then_specific(self):
         steps = self.sessions["A"][0]["steps"]
         warm = [s for s in steps if s["b"] == "W"]
-        self.assertEqual(len(warm), 5 + 4)   # A: 3 specific drills + short foot
-        self.assertEqual(warm[0]["lbl"], "Echauffement 1/1")
+        self.assertEqual(len(warm), 2 * 5 + 4)   # A: 3 specific drills + short foot
+        self.assertEqual(warm[0]["lbl"], "Echauffement 1/2")
         self.assertEqual(warm[-1]["lbl"], "Echauffement specifique")
         self.assertEqual(warm[0]["d"], 30)  # rope is timed
 

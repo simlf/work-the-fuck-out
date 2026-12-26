@@ -19,8 +19,7 @@
     "B2 order: the Bulgarian split squat comes first in the B2 superset (6-8 per side) and the lat pulldown second, with transition_s 60 and rest_after_round_s 75, so the next leg set starts 75 s after the pulldown and breathing does not cap the leg load. The key B.squat-bulgare keeps its saved weight per dumbbell (per_hand); the load method is double progression from that saved weight. Evidence (abstract level for most): superset cost Myraunet 2025, Weakley 2017, Zhang 2025; counterpoint Garcia-Orea 2022; rest before heavy leg sets Rosa 2023, Grgic 2018, Schoenfeld 2016, Singer 2024; pause within a set Jukic 2020; single-leg vs two-leg and load Speirs 2016, Liao 2022, Rossi 2018, Lopez 2021. Unverified: no heart-rate study on the split squat; no superset study pairing a single-leg lift with a pulldown; the 30 s between legs is inferred from cluster-set studies on two-leg lifts.",
     "C3 leg curl: seated leg curl (LEG_CURL, 3x10-12) replaces the hip thrust because no session trained the hamstrings with a knee-flexion lift. Studies: Plotkin 2023 PMID 37877099, Kubo 2019 31230110, Maeo 2021 33009197, Bourne 2017 27660368, Schoenfeld 2015 24978835, Neto 2020 32132843. Unverified: no trial compares a hip thrust with a leg curl inside a full-body plan; abstracts only; the weekly set tally is an agent classification.",
     "B3 overhead triceps: Extension triceps nuque poulie (overhead cable extension) replaces the pushdown to load the long head stretched; calibrate its load from 0, never convert it from the pushdown weight. Studies: Maeo 2023 35819335, Brandao 2020 32149887, Baz-Valle 2022 35291645; counterpoint Kholinne 2018 29503079. Unverified: abstracts only; the counterpoint measured activity, not growth.",
-    "C4 side hold: Gainage lateral (30 s a side, per_side true) replaces the front plank; the alternatives Planche and Hollow hold are per_side false because an alternative inherits per_side. Studies, muscle activity only: Ekstrom 2007 18560185, Escamilla 2016 27302152, Calatayud 2017 28157133, Schoenfeld 2014 25325773. Unverified: no growth or performance trial.",
-    "Warm-up one round: warmup.general.rounds 1 (est_total_s 140) instead of 2 saves 2 min 20 s per session. Studies, mixed: Ribeiro 2014 25153744, Abad 2011 21544000, Iversen 2021 34125411, McCrary 2015 25694615. Unverified: warm-up evidence is mixed."
+    "C4 side hold: Gainage lateral (30 s a side, per_side true) replaces the front plank; the alternatives Planche and Hollow hold are per_side false because an alternative inherits per_side. Studies, muscle activity only: Ekstrom 2007 18560185, Escamilla 2016 27302152, Calatayud 2017 28157133, Schoenfeld 2014 25325773. Unverified: no growth or performance trial."
   ],
   "rotation_rule": "A -> B -> C -> A ... regardless of weekday. 3 sessions/week by default. A 4th session in a week is simply the next one in the rotation. Min 1 non-lifting day between two full body sessions where possible.",
   "progression": {
@@ -31,9 +30,9 @@
   },
   "warmup": {
     "general": {
-      "label": "Echauffement general (1 tour)",
-      "rounds": 1,
-      "est_total_s": 140,
+      "label": "Echauffement general (2 tours)",
+      "rounds": 2,
+      "est_total_s": 280,
       "steps": [
         {
           "name": "Corde a sauter (ou shadow boxing)",

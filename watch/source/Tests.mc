@@ -44,7 +44,7 @@ function testKgFormat(logger as Test.Logger) as Boolean {
 function testSessionShape(logger as Test.Logger) as Boolean {
     setUpStore();
     var w = new Workout("A");
-    Test.assertEqual(w.steps.size(), 44);
+    Test.assertEqual(w.steps.size(), 49);
     Test.assertEqual(w.step()["b"], "W");
     Test.assert(w.skipBlock());
     Test.assertEqual(w.step()["b"], "A1");
