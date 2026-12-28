@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 AUTHOR = ROOT / "profiles" / "author"
 TEMPLATE = json.loads((AUTHOR / "week_template.json").read_text())
 COMMITTED = AUTHOR / "agendas" / "agenda_2026-12-07.json"
+COMMITTED_JANUARY = AUTHOR / "agendas" / "agenda_2027-01-04.json"
 START = datetime.date(2026, 12, 7)
+JANUARY = datetime.date(2027, 1, 4)
 
 
 def built(weeks=4, template=TEMPLATE):
@@ -112,6 +114,17 @@ class AgendaFileTest(unittest.TestCase):
             self.assertLess(lo, hi)
             self.assertLessEqual(hi, hr_max)
 
+    def test_january_agenda_is_the_four_weeks_after_the_first_file_with_the_new_run_rule(self):
+        days = build_agenda(TEMPLATE, JANUARY, 4)["days"]
+        self.assertEqual(COMMITTED_JANUARY.read_text(), render({"days": days}))
+        self.assertEqual((days[0]["date"], days[-1]["date"], len(days)), ("2027-01-04", "2027-01-31", 28))
+        runs = {d["date"]: i for d in days for i in d["items"] if i.get("id", "").endswith("easy-run")}
+        self.assertEqual({k: v["max_distance_m"] for k, v in runs.items()},
+                         {"2027-01-05": 7000, "2027-01-12": 7000, "2027-01-19": 7700, "2027-01-26": 8470})
+        self.assertTrue(all(r["required"] and r["target"]["hr_bpm"] == [110, 150] for r in runs.values()))
+        self.assertIn("10 %", runs["2027-01-19"]["note"])
+        self.assertTrue(COMMITTED_JANUARY.read_text().isascii())
+
     def test_strides_start_in_mid_december_not_before(self):
         runs = {d["date"]: i for d in built() for i in d["items"] if i.get("id", "").endswith("easy-run")}
         self.assertEqual(len(runs), 4)
@@ -144,11 +157,43 @@ class BuilderGuardsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "weeks"):
                 build_agenda(TEMPLATE, START, weeks)
 
-    def test_distance_cap_is_not_carried_past_its_end_date(self):
-        # The cap ends 2027-01-15: a range whose runs go beyond it must stop and ask for a progression.
-        build_agenda(TEMPLATE, datetime.date(2027, 1, 4), 1)
-        with self.assertRaisesRegex(ValueError, "distance cap ends 2027-01-15"):
-            build_agenda(TEMPLATE, datetime.date(2027, 1, 11), 2)
+    def test_a_run_ceiling_past_the_cap_follows_the_ten_percent_rule(self):
+        # Owner's brief 2026-12-23: each run at most 10 % longer than the longest run of the last 30 days
+        # (Frandsen 2025, PMID 40623829), one increase a week. The cap ends 2027-01-15 at 7000 m.
+        def tuesday_runs(ceilings):
+            tpl = copy.deepcopy(TEMPLATE)
+            tpl["days"] = {d: [] for d in tpl["days"]}
+            tpl["days"]["tue"] = [{"kind": "run", "type": "easy", "id": "r", "duration_min": 35, "required": True,
+                                   "max_distance_m": c, "_from": f"2027-01-{day:02d}", "_until": f"2027-01-{day + 6:02d}"}
+                                  for c, day in zip(ceilings, (5, 12, 19, 26))]
+            return build_agenda(tpl, JANUARY, 4)["days"]
+        ok = tuesday_runs([7000, 7000, 7700, 8470])
+        self.assertEqual([i["max_distance_m"] for d in ok for i in d["items"]], [7000, 7000, 7700, 8470])
+        for bad, message in (([7000, 7000, 7701, 8470], "more than 10 %"),       # 1 m over the longest of 30 days
+                             ([7000, 7000, 8000, 8000], "more than 10 %"),       # a 14 % jump
+                             ([7000, 7000, 7000, 9000], "more than 10 %")):      # 28 % over 7000
+            with self.subTest(bad), self.assertRaisesRegex(ValueError, message):
+                tuesday_runs(bad)
+
+    def test_longest_run_m_anchors_the_day_before_the_range_whatever_the_cap_date(self):
+        # A range starting 31 days after the cap must still judge its first run against constants.longest_run_m.
+        tpl = copy.deepcopy(TEMPLATE)
+        tpl["days"] = {d: [] for d in tpl["days"]}
+        tpl["days"]["tue"] = [{"kind": "run", "type": "easy", "id": "r", "duration_min": 35, "required": True, "max_distance_m": 8470}]
+        tpl["constants"]["longest_run_m"] = 7700
+        self.assertEqual(build_agenda(tpl, datetime.date(2027, 2, 15), 1)["days"][1]["items"][0]["max_distance_m"], 8470)
+        tpl["constants"]["longest_run_m"] = 7000
+        with self.assertRaisesRegex(ValueError, "constants.longest_run_m"):
+            build_agenda(tpl, datetime.date(2027, 2, 15), 1)
+
+    def test_the_ceiling_may_rise_only_once_a_week(self):
+        tpl = copy.deepcopy(TEMPLATE)
+        tpl["days"] = {d: [] for d in tpl["days"]}
+        run = {"kind": "run", "type": "easy", "duration_min": 35, "required": False}
+        tpl["days"]["tue"] = [dict(run, id="a", max_distance_m=7700, _from="2027-01-19", _until="2027-01-19")]
+        tpl["days"]["thu"] = [dict(run, id="b", max_distance_m=8470, _from="2027-01-21", _until="2027-01-21")]
+        with self.assertRaisesRegex(ValueError, "one a week"):
+            build_agenda(tpl, datetime.date(2027, 1, 18), 1)
 
     def test_run_and_cardio_items_must_state_required_explicitly(self):
         # No item is foundation by default: the plan says so, or the item is refused.

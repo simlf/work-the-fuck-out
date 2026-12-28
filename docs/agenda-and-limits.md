@@ -96,10 +96,13 @@ unusual pain in the foot, calf or Achilles tendon, and the coach says so in the 
 
 The accepted plan (2026-12-01) is data, not prose. `profiles/author/week_template.json` (the starter has its own, without the author's numbers) holds the week as agenda
 items; its `_doc` lists the rules (placement, heart-rate numbers with max 200, the 7 km cap until
-2027-01-15, strides from 2026-12-14, one high-intensity session every 7-14 days off the feet).
+2027-01-15, then the per-run rule below, strides from 2026-12-14, one high-intensity session every 7-14 days off the feet).
 
 - Foundation, required: 3 full bodies (Mon, Wed, Fri; strength `ref: next`, the A-B-C rotation picks the
-  session) and one easy run on Tuesday (35 min, HR 110-150, `max_distance_m` 7000, `required: true`).
+  session) and one easy run on Tuesday (35 min, HR 110-150, `max_distance_m` 7000 until 2027-01-15, `required: true`). After the cap each run is at most 10 % longer than the
+  longest run of the last 30 days, with one increase a week (Frandsen 2025, PMID 40623829): the ceilings are 7700 m from
+  2027-01-16 and 8470 m from 2027-01-23, and the builder refuses a range that breaks the rule. The agenda for 4 to 31 January 2027 is
+  `profiles/author/agendas/agenda_2027-01-04.json`.
 - Bonus, `required: false`: Thursday yoga or mobility, Saturday a high-intensity session (week 1: 4 x 4 min
   at HR 181+ on an indoor bike with 3 min recovery, as `steps`; week 3: a group class; weeks 2 and 4: a
   very easy mini-run), Sunday a long easy ride (90 min up to 3 h, HR under 146).
@@ -112,8 +115,8 @@ cli/wtfo agenda push profiles/author/agendas/agenda_2026-12-07.json
 ```
 
 Every run and cardio item in the template says `required: true` or `required: false` itself; the builder refuses
-one that does not, so nothing is foundation by default. The builder needs a Monday, refuses a distance cap past
-its end date (set the +10 % per week progression in the template first), and a test checks the committed file equals the builder's output. The Worker's
+one that does not, so nothing is foundation by default. The builder needs a Monday, refuses a run past the cap date
+whose ceiling is more than 10 % over the longest run of the last 30 days, or a second increase in one week, and a test checks the committed file equals the builder's output. The Worker's
 tests PUT the committed file, and the CLI end-to-end test pushes it through `wtfo agenda push`, so the
 backend accepts it as is once deployed. Push it on or before its first day: the server refuses days before today
 (the CLI test moves the file by whole weeks for that reason). The watch shows today's items (see [watch-sync.md](watch-sync.md)).

@@ -33,7 +33,6 @@ def build_agenda(template, start, weeks):
         raise ValueError(f"start {start} is a {start.strftime('%A')}, it must be a Monday")
     if not 1 <= weeks <= 8:
         raise ValueError("weeks must be 1..8")
-    cap_until = template.get("constants", {}).get("run_cap_until")
     days = []
     for offset in range(weeks * 7):
         date = start + datetime.timedelta(days=offset)
@@ -46,9 +45,6 @@ def build_agenda(template, start, weeks):
                 # The foundation (3 full bodies + the easy run) is what the plan says it is: never a default.
                 raise ValueError(f"{date}: the {item.get('id', item['kind'])} item must say required: true (foundation) "
                                  "or required: false (bonus, never owed) in the profile's week_template.json")
-            if cap_until and "max_distance_m" in item and date.isoformat() > cap_until:
-                raise ValueError(f"{date}: the {item['id']} distance cap ends {cap_until}; "
-                                 "set the progression (+10 % per week at most) in the profile's week_template.json first")
             if "id" in item:
                 item["id"] = f"{date.isoformat()}-{item['id']}"
             items.append(item)
@@ -56,7 +52,38 @@ def build_agenda(template, start, weeks):
         if len(ids) != len(set(ids)):
             raise ValueError(f"{date}: duplicate item ids {ids}")
         days.append({"date": date.isoformat(), "items": items})
+    check_run_progression(days, template.get("constants", {}))
     return {"days": days}
+
+
+def check_run_progression(days, constants):
+    """After the cap date a run's ceiling may exceed the longest ceiling of the last 30 days by at most 10 %, and
+    the longest may rise once per ISO week (Frandsen 2025, PMID 40623829). Needs constants.run_cap_until and
+    longest_run_m (the longest run before the range); a template with no cap date has no rule to check."""
+    cap_until = constants.get("run_cap_until")
+    if not cap_until:
+        return
+    first = datetime.date.fromisoformat(days[0]["date"])
+    history = [(first - datetime.timedelta(days=1), constants.get("longest_run_m", 0))]
+    raised_weeks = set()
+    for day in days:
+        date = datetime.date.fromisoformat(day["date"])
+        for item in day["items"]:
+            ceiling = item.get("max_distance_m") if item["kind"] == "run" else None
+            if ceiling is None:
+                continue
+            longest = max([m for d, m in history if (date - d).days <= 30] or [0])
+            if date.isoformat() > cap_until:
+                if ceiling * 10 > longest * 11:
+                    raise ValueError(f"{date}: the {item['id']} ceiling {ceiling} m is more than 10 % over the longest run "
+                                     f"of the last 30 days ({longest} m); raise it one step at a time in the profile's week_template.json "
+                                     "(or set constants.longest_run_m to the longest run before this range)")
+                week = date.isocalendar()[:2]
+                if ceiling > longest:
+                    if week in raised_weeks:
+                        raise ValueError(f"{date}: the {item['id']} ceiling {ceiling} m is a second increase in the week of {date}; one a week at most")
+                    raised_weeks.add(week)
+            history.append((date, ceiling))
 
 
 def render(agenda):
