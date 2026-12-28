@@ -351,6 +351,7 @@ class WorkoutView extends WatchUi.View {
         Fmt.stack(dc, items, 30 + fh, dc.getHeight() - 50 - fh);
     }
 
+    // Title of a warm-up step, a warm-up set or a block intro; a working set's is setTitle.
     function label(st as Dictionary) as String {
         var t = st["t"] as String;
         if (t.equals("w")) {
@@ -359,19 +360,48 @@ class WorkoutView extends WatchUi.View {
         if (t.equals("r")) {
             return st["b"] + " Montee " + st["i"] + "/" + st["c"];
         }
-        if (t.equals("i")) {
-            return st["b"] + (st.hasKey("ss") ? " Superset " : " ") + st["rc"] + (st.hasKey("ss") ? " tours" : " series");
-        }
-        var s = st.hasKey("j")
-            ? st["b"] + (st["j"] as String) + " Superset tour " + st["rd"] + "/" + st["rc"]
-            : st["b"] + " Serie " + st["rd"] + "/" + st["rc"];
+        return st["b"] + (st.hasKey("ss") ? " Superset " : " ") + st["rc"] + (st.hasKey("ss") ? " tours" : " series");
+    }
+
+    // The last round of a block is the last set of each of its exercises.
+    function isLastRound(st as Dictionary) as Boolean {
+        return (st["t"] as String).equals("s") && (st["rd"] as Number) == (st["rc"] as Number);
+    }
+
+    // Title of the working set on screen, as [color, text]: its round, or in red that it is its exercise's
+    // last set or the session's last one. The owner asked for both, to give everything on it and to unload
+    // the bar or free the machine after it, and not to meet "Seance terminee" by surprise.
+    function setTitle(st as Dictionary) as Array {
+        var sessionLast = w.setsAfter(w.idx) == 0;
+        var b = st["b"] + (st.hasKey("j") ? st["j"] as String : "");
+        var s = sessionLast ? "Derniere serie de seance"
+            : isLastRound(st) ? b + " Derniere serie"
+            : b + (st.hasKey("j") ? " Superset tour " : " Serie ") + st["rd"] + "/" + st["rc"];
         if (w.elapsedS() > TARGET_MAX_S && (st["cut"] as Number) >= 2) {
             s += " (coupable)";
         }
-        return s;
+        return [sessionLast || isLastRound(st) ? Graphics.COLOR_RED : Graphics.COLOR_ORANGE, s];
     }
 
-    // One-line summary of a step, used for "Ensuite".
+    // The line above the next step on a rest, as [color, text]: that the next set is its exercise's last or
+    // the session's last, else how many working sets are left. `left` counts the next set among them.
+    function nextTitle(next as Dictionary, left as Number) as Array {
+        var isSet = (next["t"] as String).equals("s");
+        if (isSet && left == 1) {
+            return [Graphics.COLOR_RED, "Derniere serie de seance"];
+        }
+        if (isLastRound(next)) {
+            return [Graphics.COLOR_RED, "Ensuite - derniere serie"];
+        }
+        if (left > 0) {
+            return [Graphics.COLOR_LT_GRAY, "Ensuite - reste " + left + (left > 1 ? " series" : " serie")];
+        }
+        return [Graphics.COLOR_LT_GRAY, "Ensuite"];
+    }
+
+    // One-line summary of a step, used for "Ensuite": the load to put on, never a share of one. While the
+    // working weight is not set the watch cannot work a load out, so it says "poids ?" (the owner found
+    // "50% de ta charge" on a rest of no use for loading the bar).
     function summary(st as Dictionary) as String {
         var t = st["t"] as String;
         if (t.equals("w")) {
@@ -383,13 +413,25 @@ class WorkoutView extends WatchUi.View {
         var key = st["x"] as String;
         var s = w.exOf(st)["n"] as String;
         if (t.equals("r")) {
-            return s + " " + rampLoad(st) + " x" + st["r"];
+            return s + " " + glue(rampUnknown(st) ? "x" + st["r"] + ", poids ?" : rampLoad(st) + " x" + st["r"]);
         }
+        return w.weightOf(key) == null ? s : s + " " + glue(loadText(key));
+    }
+
+    // The step's load is missing: a working set or warm-up of an exercise whose working weight is not set.
+    function loadMissing(st as Dictionary) as Boolean {
+        var t = st["t"] as String;
+        if (t.equals("r")) {
+            return rampUnknown(st);
+        }
+        return t.equals("s") && loadText(st["x"] as String).equals("poids ?");
+    }
+
+    // A warm-up whose load cannot be worked out: it is a share of a working weight that is not set (start 0 = calibrate).
+    function rampUnknown(st as Dictionary) as Boolean {
+        var key = st["x"] as String;
         var wt = w.weightOf(key);
-        if (wt != null && wt > 0.0) {
-            s += " " + w.weightLabel(key, wt);
-        }
-        return s;
+        return (st["f"] as Numeric).toFloat() != 0.0 && (wt == null || (wt == 0.0 && !w.isAdded(key)));
     }
 
     function rampPercent(st as Dictionary) as String {
@@ -403,7 +445,7 @@ class WorkoutView extends WatchUi.View {
         if (f == 0.0) {
             return w.isAdded(key) ? w.weightLabel(key, 0.0) : "Poids du corps";
         }
-        if (wt == null || (wt == 0.0 && !w.isAdded(key))) {
+        if (rampUnknown(st)) {
             return rampPercent(st) + " de ta charge";
         }
         var inc = w.incOf(key);
@@ -513,8 +555,9 @@ class WorkoutView extends WatchUi.View {
         if (e.hasKey("ps")) {
             target += " /cote";
         }
+        var title = setTitle(st);
         var items = [
-            [Graphics.FONT_XTINY, orange, label(st)],
+            [Graphics.FONT_XTINY, title[0], title[1]],
             [Graphics.FONT_SMALL, white, legTwo ? e["n"] + (e.hasKey("hold") ? " : 2e cote" : " : 2e jambe") : e["n"]],
             [Graphics.FONT_MEDIUM, white, target]
         ];
@@ -536,8 +579,7 @@ class WorkoutView extends WatchUi.View {
             }
         }
         if (e.hasKey("rir")) {
-            var lastRound = (st["rd"] as Number) == (st["rc"] as Number);
-            meta += (meta.length() > 0 ? " | " : "") + (lastRound ? "RIR " + e["rir"] : "RIR 2-3");
+            meta += (meta.length() > 0 ? " | " : "") + (isLastRound(st) ? "RIR " + e["rir"] : "RIR 2-3");
         }
         if (meta.length() > 0) {
             items.add([Graphics.FONT_XTINY, grey, meta]);
@@ -593,21 +635,25 @@ class WorkoutView extends WatchUi.View {
     }
 
     // What the rest before the block introduced at step `at` shows under REPOS, as [color, text]:
-    // the block label, each exercise with its working load, and the first warm-up weight under its exercise.
+    // the block label, that it ends the session and its sets, each exercise with its working load, and the
+    // first warm-up weight under its exercise.
     function previewLines(at as Number) as Array<Array> {
         var st = w.steps[at];
         var xs = st["xs"] as Array<String>;
         var out = [[Graphics.COLOR_ORANGE, label(st)]] as Array<Array>;
+        if (w.inLastBlock(at)) {
+            var n = w.setsAfter(at);
+            out.add([Graphics.COLOR_RED, "Dernier bloc - " + n + (n > 1 ? " series" : " serie")]);
+        }
         var fi = shownAfter(at);
         var first = fi < w.steps.size() && (w.steps[fi]["t"] as String).equals("r") ? w.steps[fi] : null;
         for (var i = 0; i < xs.size(); i++) {
             var lt = loadText(xs[i]);
             out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, ((w.ex[xs[i]] as Dictionary)["n"] as String) + " " + glue(lt)]);
             if (first != null && (first["x"] as String).equals(xs[i])) {
-                // "50% de ta charge" (load not set yet) is cut to "50%": the full words wrap and lengthen the list.
-                var rl = rampLoad(first);
-                var cut = rl.find(" de ta charge");
-                out.add([Graphics.COLOR_GREEN, "Montee " + glue((cut == null ? rl : rl.substring(0, cut)) + " x" + first["r"])]);
+                out.add(rampUnknown(first)
+                    ? [Graphics.COLOR_YELLOW, "Montee " + glue("x" + first["r"] + ", poids ?")]
+                    : [Graphics.COLOR_GREEN, "Montee " + glue(rampLoad(first) + " x" + first["r"])]);
             }
         }
         return out;
@@ -622,17 +668,20 @@ class WorkoutView extends WatchUi.View {
         return items;
     }
 
-    // The "+/- 15 s" hint is dropped when the list (a swap can lengthen it) would not fit above it:
-    // the list takes its space and the countdown stays. The planned C3 overruns the nominal area by 6 px
-    // without touching the hint's glyphs, hence the 10 px slack.
-    function restFooterFits(dc as Graphics.Dc, at as Number) as Boolean {
+    // The "+/- 15 s" hint is dropped when a rest's list (a swap, or a long name with its load, can lengthen it)
+    // would not fit above it: the list takes its space and the countdown stays. The planned C3 overruns the
+    // nominal area by 6 px without touching the hint's glyphs, hence the 10 px slack.
+    function fitsAboveHint(dc as Graphics.Dc, items as Array) as Boolean {
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
-        return Fmt.fits(dc, restPreviewItems(at), 30 + fh, dc.getHeight() - 50 - fh, 10);
+        return Fmt.fits(dc, items, 30 + fh, dc.getHeight() - 50 - fh, 10);
     }
 
-    function drawRestBeforeBlock(dc as Graphics.Dc, at as Number) as Void {
-        var items = restPreviewItems(at);
-        if (restFooterFits(dc, at)) {
+    function restFooterFits(dc as Graphics.Dc, at as Number) as Boolean {
+        return fitsAboveHint(dc, restPreviewItems(at));
+    }
+
+    function drawRestList(dc as Graphics.Dc, items as Array) as Void {
+        if (fitsAboveHint(dc, items)) {
             body(dc, items);
             footer(dc, "+/- 15 s");
         } else {
@@ -643,26 +692,28 @@ class WorkoutView extends WatchUi.View {
     function drawRest(dc as Graphics.Dc) as Void {
         drawArc(dc, Graphics.COLOR_BLUE);
         var at = introAfterRest();
-        if (at >= 0) {
-            drawRestBeforeBlock(dc, at);
-            return;
-        }
+        drawRestList(dc, at >= 0 ? restPreviewItems(at) : restItems());
+    }
+
+    // A rest that previews no block: REPOS, the countdown, then what comes next under a title that says
+    // whether it is a last set (see nextTitle). During the Bulgarian's pause the set on screen is not done yet.
+    function restItems() as Array {
         var items = [
             [Graphics.FONT_XTINY, Graphics.COLOR_BLUE, "REPOS"],
             [Graphics.FONT_NUMBER_HOT, Graphics.COLOR_WHITE, Fmt.mmss(remainingS())]
         ];
-        if (legPause) {
-            items.add([Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, "Ensuite"]);
-            items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, w.exOf(w.step())["n"] + " : 2e jambe"]);
-        } else {
-            var next = w.peek();
-            if (next != null) {
-                items.add([Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, "Ensuite"]);
-                items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, summary(next)]);
-            }
+        var next = legPause ? w.step() : w.peek();
+        if (next == null) {
+            return items;
         }
-        body(dc, items);
-        footer(dc, "+/- 15 s");
+        var title = nextTitle(next, w.setsAfter(w.idx) + (legPause ? 1 : 0));
+        items.add([Graphics.FONT_XTINY, title[0], title[1]]);
+        if (legPause) {
+            items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, w.exOf(next)["n"] + " : 2e jambe"]);
+        } else {
+            items.add([Graphics.FONT_XTINY, loadMissing(next) ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, summary(next)]);
+        }
+        return items;
     }
 
     function drawTimer(dc as Graphics.Dc, st as Dictionary) as Void {

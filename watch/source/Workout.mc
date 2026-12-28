@@ -86,6 +86,29 @@ class Workout {
         return i < steps.size() ? steps[i] : null;
     }
 
+    // Working sets after step `i`: what the session still holds once that step is done. Counted from the
+    // steps, so a skipped step or block drops out of it.
+    function setsAfter(i as Number) as Number {
+        var n = 0;
+        for (var k = i + 1; k < steps.size(); k++) {
+            if ((steps[k]["t"] as String).equals("s")) {
+                n += 1;
+            }
+        }
+        return n;
+    }
+
+    // True when every working set after step `i` belongs to its block: that block ends the session.
+    function inLastBlock(i as Number) as Boolean {
+        var b = steps[i]["b"] as String;
+        for (var k = i + 1; k < steps.size(); k++) {
+            if ((steps[k]["t"] as String).equals("s") && !(steps[k]["b"] as String).equals(b)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     function exOf(st as Dictionary) as Dictionary {
         return ex[st["x"]] as Dictionary;
     }

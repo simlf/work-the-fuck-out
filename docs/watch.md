@@ -29,6 +29,24 @@ is remembered, the warm-up only shows it (`START fait`) and the weight is change
 An exercise with added load (`added` in loads.json, such as weighted pull-ups or dips) reads `Lest 0` at no added
 load, on its warm-up and everywhere else; an exercise that is never weighted (`inc` 0) reads `poids du corps`.
 
+## Rests, last sets and sets left
+
+A rest shows `REPOS` and its countdown, then what comes next with the load to put on: `Squat 80 kg`, or `Squat
+40 kg x6` for a warm-up set. While an exercise's working weight is not set (start 0 = calibrate), the watch cannot
+work that load out, so the line reads `poids ?` in yellow (`Squat x6, poids ?`) rather than a share of an unknown
+weight; once the weight is set on its warm-up or working set, rests show it in kilograms.
+
+The line above it counts the working sets left in the session, the next one included (`Ensuite - reste 15 series`).
+It turns red as `Ensuite - derniere serie` when the next set is its exercise's last (the block's last round), and as
+`Derniere serie de seance` before the session's last set. A working set's own title says the same: `A2a Derniere
+serie` in red on an exercise's last set, `Derniere serie de seance` on the session's last one, and otherwise its
+round in orange (`A2a Superset tour 2/3`). The rest before the session's last block adds `Dernier bloc - 4 series`
+under the block's name. The counts leave out warm-up sets and follow the steps left, so a skipped block drops out.
+
+On any rest, when the list is too long for the screen (a swap, or a long name with its load such as `Developpe
+epaules halteres assis 32 kg/main`), the "+/- 15 s" hint is hidden so the list keeps its space; the countdown
+always stays.
+
 ## Install on the watch
 
 By cable, from the Mac (Docker/OrbStack running):

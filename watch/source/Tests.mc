@@ -738,9 +738,186 @@ function testRestFooterIsDroppedOnlyWhenTheListDoesNotFit(logger as Test.Logger)
     var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
     Test.assert(v.restFooterFits(dc, v.introAfterRest()));   // the planned C3, the fullest block
 
-    v.swap("C.leg-curl-assis", "C.leg-curl-assis~leg-curl-allonge-machine");   // no saved load: "poids ?" and a longer ramp line
-    var ramp = v.previewLines(v.introAfterRest())[2];
-    Test.assertEqual(ramp[1], "Montee 50%\u00A0x8");   // load not set: no "de ta charge", which wraps
+    v.swap("C.leg-curl-assis", "C.leg-curl-assis~leg-curl-allonge-machine");   // no saved load: "poids ?" and a longer name
     Test.assert(!v.restFooterFits(dc, v.introAfterRest()));
+    return true;
+}
+
+// Index of `key`'s working set of round `round`.
+(:testhelper)
+function workingIndex(w as Workout, key as String, round as Number) as Number {
+    for (var i = 0; i < w.steps.size(); i++) {
+        var st = w.steps[i];
+        if ((st["t"] as String).equals("s") && (st["x"] as String).equals(key) && st["rd"] == round) {
+            return i;
+        }
+    }
+    throw new Lang.Exception();
+}
+
+// The rest that follows step `i`, with nothing logged.
+(:testhelper)
+function restAfter(w as Workout, i as Number) as WorkoutView {
+    w.idx = i;
+    var v = new WorkoutView(w);
+    v.startCountdown(60, MODE_REST);
+    return v;
+}
+
+(:testhelper)
+function color(items as Array, i as Number) as Number {
+    return (items[i] as Array)[1] as Number;
+}
+
+// The owner's ask: a rest names the load to put on the bar, never a share of it ("squat 50% de ta charge").
+// Without a working weight (start 0 = calibrate) there is no load to name, so the rest says "poids ?" in yellow.
+(:test)
+function testRestNamesTheLoadToPutOnNeverAShare(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("A");
+    var v = restBeforeBlock(w, "A2");
+    var lines = v.previewLines(v.introAfterRest());
+    Test.assertEqual(lines[1][1], "Squat poids\u00A0?");
+    Test.assertEqual(lines[2][1], "Montee x6,\u00A0poids\u00A0?");
+    Test.assertEqual(lines[2][0], Graphics.COLOR_YELLOW);
+
+    v = restAfter(w, onRamp(w, "A.squat", 1).w.idx);   // between the first two squat warm-ups
+    Test.assertEqual(row(v.restItems(), 3), "Squat x3,\u00A0poids\u00A0?");
+    Test.assertEqual(color(v.restItems(), 3), Graphics.COLOR_YELLOW);
+    v = restAfter(w, workingIndex(w, "A.squat", 1));   // before the first rowing set
+    Test.assertEqual(row(v.restItems(), 3), "Rowing buste supporte poids\u00A0?");
+
+    // Once the working weights are set, the same rests name kilograms.
+    w.setWeight("A.squat", 80.0);
+    w.setWeight("A.rowing-buste-supporte", 50.0);
+    Test.assertEqual(row(v.restItems(), 3), "Rowing buste supporte 50\u00A0kg");
+    Test.assertEqual(color(v.restItems(), 3), Graphics.COLOR_WHITE);
+    v = restAfter(w, onRamp(w, "A.squat", 1).w.idx);
+    Test.assertEqual(row(v.restItems(), 3), "Squat 55\u00A0kg\u00A0x3");   // 70% of 80 = 56, down to the 5 kg step
+    v = restBeforeBlock(w, "A2");
+    lines = v.previewLines(v.introAfterRest());
+    Test.assertEqual(lines[2][1], "Montee 40\u00A0kg\u00A0x6");
+    Test.assertEqual(lines[2][0], Graphics.COLOR_GREEN);
+    return true;
+}
+
+// The owner's ask: see when a set is its exercise's last, to give everything on it and to unload the bar or
+// free the machine after it. In a superset the last round is the last set of each exercise.
+(:test)
+function testLastSetOfAnExerciseIsMarked(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("A");
+    var v = new WorkoutView(w);
+    w.idx = workingIndex(w, "A.squat", 2);
+    Test.assertEqual(v.setTitle(w.step())[1], "A2a Superset tour 2/3");
+    Test.assertEqual(v.setTitle(w.step())[0], Graphics.COLOR_ORANGE);
+    w.idx = workingIndex(w, "A.squat", 3);
+    Test.assertEqual(v.setTitle(w.step())[1], "A2a Derniere serie");
+    Test.assertEqual(v.setTitle(w.step())[0], Graphics.COLOR_RED);
+    w.idx = workingIndex(w, "A.rowing-buste-supporte", 3);
+    Test.assertEqual(v.setTitle(w.step())[1], "A2b Derniere serie");
+
+    v = restAfter(w, workingIndex(w, "A.rowing-buste-supporte", 2));   // the third squat set comes next
+    Test.assertEqual(row(v.restItems(), 2), "Ensuite - derniere serie");
+    Test.assertEqual(color(v.restItems(), 2), Graphics.COLOR_RED);
+
+    var s1 = new Workout("S1");   // a straight block: four sets of one exercise
+    var v1 = new WorkoutView(s1);
+    s1.idx = workingIndex(s1, "S1.tractions-poitrine-barre", 4);
+    Test.assertEqual(v1.setTitle(s1.step())[1], "S1a Derniere serie");
+
+    // The Bulgarian's pause between legs of its last set: the second leg is still that last set.
+    var b = new Workout("B");
+    var vb = new WorkoutView(b);
+    b.idx = workingIndex(b, "B.squat-bulgare", 3);
+    vb.select();
+    Test.assert(vb.legPause);
+    Test.assertEqual(row(vb.restItems(), 2), "Ensuite - derniere serie");
+    Test.assertEqual(row(vb.restItems(), 3), "Squat bulgare : 2e jambe");
+    return true;
+}
+
+// The owner's ask: "Seance terminee" came as a surprise after the two rounds of A4; see a little before how
+// many sets are left. Session A holds 6 working sets in A1, 6 in A2, 6 in A3 and 4 in A4.
+(:test)
+function testSetsLeftCountDownToTheSessionsLastSet(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = new Workout("A");
+    var v = restAfter(w, workingIndex(w, "A.squat", 1));
+    Test.assertEqual(row(v.restItems(), 2), "Ensuite - reste 15 series");   // 5 in A2, 6 in A3, 4 in A4
+    Test.assertEqual(color(v.restItems(), 2), Graphics.COLOR_LT_GRAY);
+    v = restAfter(w, workingIndex(w, "A.squat", 2));
+    Test.assertEqual(row(v.restItems(), 2), "Ensuite - reste 13 series");
+
+    v = restBeforeBlock(w, "A3");
+    Test.assertEqual(v.previewLines(v.introAfterRest()).size(), 3);   // label and two exercises: not the last block
+    v = restBeforeBlock(w, "A4");
+    var lines = v.previewLines(v.introAfterRest());
+    Test.assertEqual(lines[1][1], "Dernier bloc - 4 series");
+    Test.assertEqual(lines[1][0], Graphics.COLOR_RED);
+
+    v = restAfter(w, workingIndex(w, "A.face-pull", 1));
+    Test.assertEqual(row(v.restItems(), 2), "Ensuite - reste 3 series");
+    v = restAfter(w, workingIndex(w, "A.face-pull", 2));   // the next set ends the session
+    Test.assertEqual(row(v.restItems(), 2), "Derniere serie de seance");
+    Test.assertEqual(color(v.restItems(), 2), Graphics.COLOR_RED);
+    v.select();   // the rest ends on that set
+    Test.assertEqual(v.mode, MODE_STEP);
+    Test.assertEqual(v.setTitle(w.step())[1], "Derniere serie de seance");
+    Test.assertEqual(v.setTitle(w.step())[0], Graphics.COLOR_RED);
+    v.select();
+    v.select();   // its reps logged: the session is over
+    Test.assertEqual(v.mode, MODE_DONE);
+
+    // Passer le bloc during the rest before A3: A3's sets drop out of the count.
+    w = new Workout("A");
+    v = restBeforeBlock(w, "A3");
+    v.skipBlock();
+    v.select();   // A4's intro
+    Test.assertEqual(w.step()["x"], "A.face-pull");
+    Test.assertEqual(w.setsAfter(w.idx), 3);
+    return true;
+}
+
+// Standing rule: every rest shows its countdown. The new titles take the one line "Ensuite" had, and a list too
+// long for the "+/- 15 s" hint takes the hint's space, as a block preview already did: on every rest of the
+// author's sessions, with no weight saved and with heavy ones, nothing runs past the space the list is drawn in.
+(:test)
+function testEveryRestStillFits(logger as Test.Logger) as Boolean {
+    var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
+    var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+    var ids = ["A", "B", "C", "S1", "S2"];
+    var dropped = 0;
+    for (var n = 0; n < ids.size() * 2; n++) {
+        setUpStore();
+        var w = new Workout(ids[n / 2]);
+        if (n % 2 == 1) {
+            var keys = w.ex.keys();
+            for (var k = 0; k < keys.size(); k++) {
+                var key = keys[k] as String;
+                if ((w.ex[key] as Dictionary).hasKey("inc")) {
+                    w.setWeight(key, w.isPerHand(key) ? 32.0 : w.isAdded(key) ? 27.5 : 102.5);
+                }
+            }
+        }
+        for (var i = 0; i < w.steps.size(); i++) {
+            if ((w.steps[i]["rest"] as Number) <= 0 || w.steps[i].hasKey("sk")) {
+                continue;
+            }
+            var v = restAfter(w, i);
+            var at = v.introAfterRest();
+            var items = at >= 0 ? v.restPreviewItems(at) : v.restItems();
+            if (at < 0 && items.size() > 2) {
+                Test.assert(dc.getTextWidthInPixels(row(items, 2), Graphics.FONT_XTINY) <= dc.getWidth() * 3 / 4);
+            }
+            if (!v.fitsAboveHint(dc, items)) {
+                dropped += 1;
+                Test.assert(Fmt.fits(dc, items, 22 + fh, dc.getHeight() - 50, 10));
+            }
+        }
+    }
+    // Only the rests before the seated dumbbell press with its load give up the hint, one per round of C3:
+    // "Developpe epaules halteres assis 32 kg/main" takes three lines.
+    Test.assertEqual(dropped, 3);
     return true;
 }
