@@ -296,7 +296,7 @@ class Formatting(unittest.TestCase):
 class StubServer:
     """A tiny local HTTP server that records the headers of every request and answers with a fixed reply."""
 
-    def __init__(self, status=200, body=b"{}", content_type="application/json"):
+    def __init__(self, status=200, body=b"{}", content_type="application/json", location=None):
         self.seen = []
         outer = self
 
@@ -308,6 +308,8 @@ class StubServer:
                     self.rfile.read(length)
                 self.send_response(status)
                 self.send_header("Content-Type", content_type)
+                if location:
+                    self.send_header("Location", location)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -319,7 +321,8 @@ class StubServer:
 
         self.httpd = HTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        # close() waits for the next poll, 0.5 s by default
+        threading.Thread(target=self.httpd.serve_forever, args=(0.02,), daemon=True).start()
 
     def close(self):
         self.httpd.shutdown()
@@ -390,6 +393,41 @@ class CloudflareAccessHeaders(unittest.TestCase):
                                     content_type="text/html")
         self.assertEqual(code, 1)
         self.assertIn("WTFO_CF_ACCESS_CLIENT_ID", err)
+
+    def run_redirected(self, status, env, *args, stdin=None):
+        """The CLI against a server that redirects to a login page, as Access does without a service token: a 302 to
+        /cdn-cgi/access/login/<host> on the team's domain (seen on the deployed API; Cloudflare's own client,
+        cloudflared, recognises it by that status and path). Here the login page is a second local server, which
+        records whatever reaches it."""
+        login = StubServer(200, b"<html><title>Sign in - Cloudflare Access</title></html>", "text/html")
+        self.addCleanup(login.close)
+        front = StubServer(status, b"", "text/html",
+                           f"{login.url}/cdn-cgi/access/login/wtfo.example.workers.dev?kid=aud&redirect_url=%2Fv1%2Fplan")
+        self.addCleanup(front.close)
+        res = wtfo(*args, stdin=stdin, env={"WTFO_URL": front.url, "WTFO_TOKEN": "agent-bearer", **env})
+        self.assertEqual(len(front.seen), 1)
+        return res, login
+
+    def test_the_access_login_redirect_says_what_to_set(self):
+        # Bug: Access's 302 ended in a JSONDecodeError traceback on a read, and in an empty "HTTP 302: " on a write.
+        agenda = '{"days": [{"date": "2026-12-03", "items": [{"kind": "strength", "ref": "A"}]}]}'
+        for args, stdin in ((("plan", "show"), None), (("agenda", "push"), agenda)):
+            with self.subTest(args):
+                (code, _, err), login = self.run_redirected(302, NO_ACCESS, *args, stdin=stdin)
+                self.assertEqual(code, 1)
+                self.assertIn("HTTP 302: blocked before the API", err)
+                self.assertIn(f"redirected to {login.url}/cdn-cgi/access/login/wtfo.example.workers.dev, not followed", err)
+                self.assertIn("set WTFO_CF_ACCESS_CLIENT_ID and WTFO_CF_ACCESS_CLIENT_SECRET", err)
+                self.assertNotIn("Traceback", err)
+
+    def test_no_redirect_takes_the_credentials_to_another_server(self):
+        # Bug: urllib followed the redirect and resent the bearer token, and the Access pair when it is set.
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status):
+                (code, _, err), login = self.run_redirected(status, ACCESS, "plan", "show")
+                self.assertEqual(login.seen, [])
+                self.assertEqual(code, 1)
+                self.assertIn(f"HTTP {status}: blocked before the API", err)
 
     def test_the_api_own_403_keeps_its_message(self):
         code, _, err = self.run_cli(NO_ACCESS, "plan", "show", status=403, body=b'{"error": "forbidden"}')
