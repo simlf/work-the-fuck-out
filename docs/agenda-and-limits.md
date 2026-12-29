@@ -64,6 +64,21 @@ An autonomous coach writes the agenda, so the server bounds what a write can do.
   kept in turn).
 - **Safety limits are data the server enforces.** See below.
 
+## A run as a Garmin workout file
+
+`GET /v1/today/run.fit?date=YYYY-MM-DD` serves the day's first `run` item as a Garmin FIT workout file
+(`application/vnd.ant.fit`), so a watch app can hand it to the native Run app. It takes the same date and tokens as
+`GET /v1/today`; a day without a run answers 404.
+
+- The workout is a running workout named after the run (`Course` without a name), with one step per `steps` entry,
+  or a single step from `duration_min` or `distance_m` with the run's `target`. `reps` adds a repeat step over the
+  step and its `rec`.
+- A step has one target: the heart-rate band, else the pace band, else the zone (the run's own `target` only), else
+  none. With `steps`, the run's `target` is not used.
+- `max_distance_m` cannot end a timed step, so it is written with the run's `note` in the first step's note
+  (`Max 7000 m. ...`). Past the 254 bytes a FIT field holds, the middle is replaced by ` ... `, so the cap and the note's
+  last sentences stay.
+
 ## Safety limits
 
 Limits are rules the coach cannot talk its way around: `PUT /v1/agenda` checks every run item against them and
