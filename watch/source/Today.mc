@@ -4,9 +4,10 @@ import Toybox.Lang;
 // Today's planned items, as served by GET /v1/today?date=<local date>, kept in a compact form
 // (a run with interval steps can be big) and shown on the home screen in French.
 //
-// Stored value "td": {"d": "YYYY-MM-DD", "v": plan version, "i": [item, ...]} with item
+// Stored value "td": {"d": "YYYY-MM-DD", "v": plan version, "u": the day's updated_at, "i": [item, ...]} with item
 //   strength {"k": "s", "s": session id, "n": session name}
-//   run      {"k": "r", "t": type, "d": minutes, "m": metres, "x": cap in metres, "h": [lo, hi] bpm, "z": zone}
+//   run      {"k": "r", "t": type, "d": minutes, "m": metres, "x": cap in metres, "h": [lo, hi] bpm, "z": zone,
+//             "o": note}
 //   cardio   {"k": "c", "t": modality, "n": name, "d": minutes, "m": metres, "h": [lo, hi] bpm, "z": zone}
 // Any absent field is simply not planned. Items of kinds this watch does not know are dropped.
 module Today {
@@ -28,6 +29,7 @@ module Today {
                 copy(it, "type", c, "t");
                 copyTarget(it, c);
                 copy(it, "max_distance_m", c, "x");
+                copy(it, "note", c, "o");
             } else if ("cardio".equals(kind)) {
                 c = {"k" => "c"};
                 copy(it, "modality", c, "t");
@@ -60,8 +62,14 @@ module Today {
         copy(t as Dictionary, "zone", c, "z");
     }
 
-    function save(date as String, planVersion as Number?, items as Array) as Void {
-        Application.Storage.setValue("td", {"d" => date, "v" => planVersion, "i" => compact(items)});
+    function save(date as String, planVersion as Number?, updated, items as Array) as Void {
+        Application.Storage.setValue("td", {"d" => date, "v" => planVersion, "u" => updated, "i" => compact(items)});
+    }
+
+    // When the server last changed that day's agenda, as it said in the answer kept for `date`.
+    function updatedAt(date as String) {
+        var td = Application.Storage.getValue("td");
+        return td instanceof Dictionary && date.equals((td as Dictionary)["d"]) ? (td as Dictionary)["u"] : null;
     }
 
     // Today's items, or null when the last answer is for another day (the watch was off for a while)
@@ -84,6 +92,18 @@ module Today {
             var s = items[i]["s"];
             if ("s".equals(items[i]["k"]) && s instanceof String && Program.knows(s as String)) {
                 return s as String;
+            }
+        }
+        return null;
+    }
+
+    // The first run planned today: the one the server's workout file describes.
+    function run(items as Array<Dictionary>?) as Dictionary? {
+        if (items != null) {
+            for (var i = 0; i < items.size(); i++) {
+                if ("r".equals(items[i]["k"])) {
+                    return items[i];
+                }
             }
         }
         return null;

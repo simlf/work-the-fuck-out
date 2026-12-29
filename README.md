@@ -13,7 +13,7 @@ Gym sessions on a Garmin watch, with an API any AI agent can read to adjust your
 
 ## What it does
 
-- **The watch runs the session.** A Connect IQ app on a Forerunner 965 plays your program: warm-ups, ramp-up sets, supersets, rest timers, reps and weight logging, double progression. Offline, it falls back to its built-in program. Sessions are saved as Garmin Strength activities.
+- **The watch runs the session.** A Connect IQ app on a Forerunner 965 plays your program: warm-ups, ramp-up sets, supersets, rest timers, reps and weight logging, double progression. Offline, it falls back to its built-in program. Sessions are saved as Garmin Strength activities. A planned run opens in Garmin's own Run with its steps.
 - **A Worker keeps the record.** A Cloudflare Worker with a D1 database stores the plan, the dated agenda, what you really did and your daily health, and refuses out-of-range values instead of clamping them.
 - **Any agent arbitrates the plan.** An agent, for example Hermes, reads your workouts, runs and health through `GET /v1/context`, then adjusts the next days with `PUT /v1/agenda` or a new plan version. The `wtfo` CLI wraps both calls.
 

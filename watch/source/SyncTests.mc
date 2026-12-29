@@ -24,7 +24,7 @@ class FakeNet {
     function send(url as String, params as Object?, options as Dictionary, cb as Method) as Void {
         var path = url.substring(Config.baseUrl().length(), url.length()) as String;
         var verb = options[:method] == Communications.HTTP_REQUEST_METHOD_POST ? "POST" : "GET";
-        sent.add({"verb" => verb, "path" => path, "params" => params, "headers" => options[:headers]});
+        sent.add({"verb" => verb, "path" => path, "params" => params, "headers" => options[:headers], "type" => options[:responseType]});
         if (everything != null) {
             inbox.add([cb, everything, null]);
             return;
@@ -289,7 +289,7 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "POST /v1/workouts"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts"]);
     // the plan is now the server's
     Test.assertEqual(Program.version(), 7);
     assertList(Program.ids(), ["A", "B"]);
@@ -304,7 +304,7 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     Test.assertEqual(Today.session(items), "B");
     Test.assertEqual(sessionToDo(), "B");
     // the saved session went up, with the body the server expects
-    var body = net.sent[4]["params"] as Dictionary;
+    var body = net.sent[5]["params"] as Dictionary;
     Test.assertEqual(body["id"], "A");
     Test.assertEqual((body["sets"] as Array).size(), 2);
     Test.assertEqual(Store.pending().size(), 0);
@@ -333,13 +333,13 @@ function testSamePlanVersionIsNotDownloadedAgain(logger as Test.Logger) as Boole
     net.sent = [] as Array<Dictionary>;
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today", "GET /v1/today/run.fit"]);
     // a newer version replaces it, all sessions or none
     net.routes["GET /v1/plan"] = [200, planSummary(8)];
     net.sent = [] as Array<Dictionary>;
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit"]);
     Test.assertEqual(Program.version(), 8);
     Test.assert(Application.Storage.getValue("ps.7.A.m") == null);
     offline();
@@ -405,7 +405,7 @@ function testAHalfDownloadedPlanIsDroppedAndTheRestStillRuns(logger as Test.Logg
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "POST /v1/workouts"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts"]);
     Test.assert(Program.version() == null);                              // still the built-in program
     Test.assert(Application.Storage.getValue("ps.8.A.m") == null);       // nothing half-installed left
     Test.assert(Application.Storage.getValue("pg") == null);
@@ -423,7 +423,7 @@ function testNoPlanOnTheServerYetIsNotAnError(logger as Test.Logger) as Boolean 
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today", "GET /v1/today/run.fit"]);
     Test.assertEqual(syncEngine().status, ST_OK);
     Test.assert(Program.version() == null);
     offline();
@@ -438,12 +438,12 @@ function testAPlanWithUnsafeOrInconsistentIdsIsRefused(logger as Test.Logger) as
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today", "GET /v1/today/run.fit"]);
     net.routes["GET /v1/plan"] = [200, {"version" => 7, "rotation" => ["Z"], "sessions" => [{"id" => "A", "name" => "n"}]}];
     net.sent = [] as Array<Dictionary>;
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/today", "GET /v1/today/run.fit"]);
     Test.assert(Program.version() == null);
     offline();
     return true;
@@ -455,7 +455,7 @@ function testAPlanWithUnsafeOrInconsistentIdsIsRefused(logger as Test.Logger) as
 function testTodaysItemsAreShownInFrench(logger as Test.Logger) as Boolean {
     setUpStore();
     var date = Fmt.localDate();
-    Today.save(date, 7, [
+    Today.save(date, 7, null, [
         {"kind" => "strength", "ref" => "next", "session" => "B", "name" => "Full Body B - x"},
         {"kind" => "run", "id" => "r", "type" => "z2", "duration_min" => 45, "max_distance_m" => 7000, "required" => true,
          "steps" => [{"huge" => "interval steps are not kept"}], "target" => {"hr_bpm" => [130, 145], "pace_s_per_km" => [370, 350]}},
@@ -485,12 +485,12 @@ function testTodaysItemsAreShownInFrench(logger as Test.Logger) as Boolean {
 function testTodaysSessionUnknownToTheWatchIsIgnored(logger as Test.Logger) as Boolean {
     setUpStore();
     var date = Fmt.localDate();
-    Today.save(date, 7, [{"kind" => "strength", "ref" => "Z9", "session" => "Z9", "name" => null}]);
+    Today.save(date, 7, null, [{"kind" => "strength", "ref" => "Z9", "session" => "Z9", "name" => null}]);
     Test.assert(Today.session(Today.items(date)) == null);
     Test.assertEqual(sessionToDo(), "A");                    // falls back to the rotation
-    Today.save(date, 7, []);
+    Today.save(date, 7, null, []);
     Test.assertEqual(sessionToDo(), "A");
-    Today.save(date, 7, [{"kind" => "strength", "ref" => "S1", "session" => "S1", "name" => "x"}]);
+    Today.save(date, 7, null, [{"kind" => "strength", "ref" => "S1", "session" => "S1", "name" => "x"}]);
     Test.assertEqual(sessionToDo(), "S1");
     return true;
 }

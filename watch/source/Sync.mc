@@ -10,6 +10,7 @@ import Toybox.WatchUi;
 //   GET  /v1/plan                    version, rotation, session ids and names
 //   GET  /v1/plan/sessions/<id>      only when the version differs from the installed one (all or none)
 //   GET  /v1/today?date=<local date> today's agenda items
+//   GET  /v1/today/run.fit?date=...  only when that day holds a run: its workout file (RunFile.mc)
 //   POST /v1/workouts                every history record the server has not confirmed yet
 // After a saved session only the uploads run. The server ignores a repeated upload (same session,
 // same start), so a record whose answer was lost on the way is simply sent again.
@@ -104,6 +105,7 @@ class SyncEngine {
             return;
         }
         begin();
+        RunFile.prune(Fmt.localDate());
         call(Communications.HTTP_REQUEST_METHOD_GET, "/v1/plan", {}, method(:onPlan));
     }
 
@@ -137,22 +139,27 @@ class SyncEngine {
     }
 
     function call(verb as Communications.HttpRequestMethod, path as String, params as Dictionary or String or Null, cb as Method) as Void {
+        try {
+            request(verb, path, params, Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON, cb);
+        } catch (e) {
+            note(0);
+            finish();
+        }
+    }
+
+    function request(verb as Communications.HttpRequestMethod, path as String, params as Dictionary or String or Null,
+            type as Communications.HttpResponseContentType, cb as Method) as Void {
         var url = Config.baseUrl() + path;
         var options = {
             :method => verb,
             :headers => Config.headers(verb == Communications.HTTP_REQUEST_METHOD_POST),
-            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+            :responseType => type
         };
-        try {
-            var send = gSend;
-            if (send != null) {
-                send.invoke(url, params, options, cb);
-            } else {
-                Communications.makeWebRequest(url, params, options, cb);
-            }
-        } catch (e) {
-            note(0);
-            finish();
+        var send = gSend;
+        if (send != null) {
+            send.invoke(url, params, options, cb);
+        } else {
+            Communications.makeWebRequest(url, params, options, cb);
         }
     }
 
@@ -297,12 +304,42 @@ class SyncEngine {
         trace("today -> " + code.toString());
         if (code == 200 && data instanceof Dictionary && (data as Dictionary)["items"] instanceof Array) {
             var pv = (data as Dictionary)["plan_version"];
-            Today.save(date, pv instanceof Number ? pv as Number : null, (data as Dictionary)["items"] as Array);
+            Today.save(date, pv instanceof Number ? pv as Number : null, (data as Dictionary)["updated_at"],
+                (data as Dictionary)["items"] as Array);
             WatchUi.requestUpdate();
+            if (Today.run(Today.items(date)) != null) {
+                getRunFile();
+                return;
+            }
         } else if (note(code == 200 ? 1 : code)) {
             finish();
             return;
         }
+        sendNext();
+    }
+
+    // A run without its file is only missing its one-press start: no answer here counts against the sync.
+    function getRunFile() as Void {
+        try {
+            request(Communications.HTTP_REQUEST_METHOD_GET, "/v1/today/run.fit", {"date" => date},
+                Communications.HTTP_RESPONSE_CONTENT_TYPE_FIT, method(:onRunFile));
+        } catch (e) {
+            trace("run file request refused");
+            sendNext();
+        }
+    }
+
+    function onRunFile(code as Number, data) as Void {
+        trace("run file -> " + code.toString());
+        // Only an answer saying there is no file drops the one already kept: after any other failure it stays, and
+        // RunFile offers it only while the day's agenda is the one it was downloaded for.
+        if (code == 200 || code == 404) {
+            RunFile.forget();
+        }
+        if (code == 200) {
+            RunFile.keep(date, Today.updatedAt(date), data);
+        }
+        WatchUi.requestUpdate();
         sendNext();
     }
 
