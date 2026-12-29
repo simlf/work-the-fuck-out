@@ -1,6 +1,8 @@
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:test";
+// Garmin's own FIT decoder: the workout files are read back by the code that defines the format.
+import { Decoder, Stream } from "@garmin/fitsdk";
 import app from "../src/index";
 // Real compiled sessions of the author's profile, as the watch uses them (mise run fixtures writes them).
 import sA from "./fixtures/sessions/sA.json";
@@ -632,6 +634,111 @@ describe("January agenda file (profiles/author/agendas/agenda_2027-01-04.json)",
     const copy = structuredClone(JANUARY_AGENDA) as any;
     copy.days.find((d: any) => d.date === "2027-01-12").items.find((i: any) => i.id?.endsWith("easy-run")).max_distance_m = 7700;
     expect((await putAgenda(copy)).status).toBe(400);
+  });
+});
+
+// Intent: "a read route that returns one day's first planned run as a Garmin FIT workout file, so the watch app can
+// hand it to native Run" (part run-workout-file of the approved plan).
+describe("run workout file (GET /v1/today/run.fit)", () => {
+  const DAY_OF_RUN = "2027-01-05";
+  const file = JANUARY_AGENDA as { days: { date: string; items: Record<string, any>[] }[] };
+  const itemOn = (date: string, kind: string) => file.days.find((d) => d.date === date)!.items.find((i) => i.kind === kind)!;
+  const EASY = itemOn(DAY_OF_RUN, "run");
+  const HIIT = itemOn("2027-01-09", "cardio");   // the agenda's 4 x 4 min, on a bike: its steps are reused for a run
+
+  const get = (date: string, headers: Record<string, string> = WATCH) => call(`/v1/today/run.fit?date=${date}`, { headers });
+
+  async function decode(res: Response) {
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/vnd.ant.fit");
+    const decoder = new Decoder(Stream.fromByteArray([...new Uint8Array(await res.arrayBuffer())]));
+    expect(decoder.checkIntegrity()).toBe(true);
+    const { messages, errors } = decoder.read();
+    expect(errors).toEqual([]);
+    return messages as { fileIdMesgs: any[]; workoutMesgs: any[]; workoutStepMesgs: any[] };
+  }
+
+  async function planned(...items: Record<string, unknown>[]) {
+    expect((await putAgenda({ days: [{ date: DAY_OF_RUN, items }] })).status).toBe(200);
+    return decode(await get(DAY_OF_RUN));
+  }
+
+  it("serves the author's real agenda run, with its heart-rate band, distance cap and note", async () => {
+    expect((await putAgenda(file)).status).toBe(200);
+    const fit = await decode(await get(DAY_OF_RUN));
+    expect(fit.fileIdMesgs[0]).toMatchObject({ type: "workout" });
+    expect(fit.workoutMesgs).toHaveLength(1);
+    expect(fit.workoutMesgs[0]).toMatchObject({ sport: "running", wktName: EASY.name, numValidSteps: 1 });
+    expect(fit.workoutStepMesgs).toHaveLength(1);
+    expect(fit.workoutStepMesgs[0]).toMatchObject({
+      messageIndex: 0, wktStepName: EASY.name, intensity: "active",
+      durationType: "time", durationTime: 35 * 60,
+      targetType: "heartRate", customTargetHeartRateLow: 110 + 100, customTargetHeartRateHigh: 150 + 100,
+      notes: `Max 7000 m. ${EASY.note}`,
+    });
+  });
+
+  it("follows the day rule and tokens of GET /v1/today, and answers 404 on a day without a run", async () => {
+    expect((await putAgenda(file)).status).toBe(200);
+    expect((await get(DAY_OF_RUN, WATCH)).status).toBe(200);
+    expect((await get(DAY_OF_RUN, AGENT)).status).toBe(200);
+    expect((await get(DAY_OF_RUN, {})).status).toBe(401);
+    expect((await call("/v1/today/run.fit", { headers: WATCH })).status).toBe(400);
+    expect((await get("2027-02-30")).status).toBe(400);
+    expect((await get("2027-01-09")).status).toBe(404);   // cardio only
+    expect((await get("2027-03-01")).status).toBe(404);   // nothing planned
+  });
+
+  it("takes the first run of the day, past the items before it", async () => {
+    const fit = await planned({ kind: "strength", ref: "next" }, EASY, { ...EASY, id: "second", name: "Second run" });
+    expect(fit.workoutMesgs[0].wktName).toBe(EASY.name);
+  });
+
+  it("writes intervals as one message per step and a repeat step naming the first step and the count", async () => {
+    const fit = await planned({ kind: "run", type: "interval", name: HIIT.name, max_distance_m: 7000, steps: HIIT.steps });
+    const [warm, work, rec, repeat, cool] = fit.workoutStepMesgs;
+    expect(fit.workoutStepMesgs.map((s) => s.messageIndex)).toEqual([0, 1, 2, 3, 4]);
+    expect(fit.workoutMesgs[0].numValidSteps).toBe(5);
+    expect(warm).toMatchObject({ intensity: "warmup", durationTime: 600, customTargetHeartRateLow: 200, customTargetHeartRateHigh: 240, notes: "Max 7000 m." });
+    expect(work).toMatchObject({ intensity: "active", durationTime: 240, customTargetHeartRateLow: 281, customTargetHeartRateHigh: 300 });
+    expect(rec).toMatchObject({ intensity: "recovery", durationTime: 180, customTargetHeartRateLow: 200, customTargetHeartRateHigh: 240 });
+    expect(repeat).toMatchObject({ durationType: "repeatUntilStepsCmplt", durationStep: 1, repeatSteps: 4 });
+    expect(cool).toMatchObject({ intensity: "cooldown", durationTime: 300, customTargetHeartRateLow: 190, customTargetHeartRateHigh: 230 });
+  });
+
+  it("repeats a step that has no recovery on its own", async () => {
+    const { rec, ...work } = HIIT.steps[1];
+    const fit = await planned({ kind: "run", type: "interval", max_distance_m: 7000, steps: [HIIT.steps[0], work] });
+    expect(fit.workoutStepMesgs).toHaveLength(3);
+    expect(fit.workoutStepMesgs[2]).toMatchObject({ durationType: "repeatUntilStepsCmplt", durationStep: 1, repeatSteps: 4 });
+  });
+
+  it("writes a run by distance with a pace band as centimetres and a speed target in mm/s", async () => {
+    const fit = await planned({ kind: "run", type: "tempo", name: "5 km allure", distance_m: 5000, target: { pace_s_per_km: [330, 360] } });
+    const step = fit.workoutStepMesgs[0];
+    // the decoder gives metres and metres per second back from the stored centimetres and mm/s
+    expect(step).toMatchObject({ durationType: "distance", durationDistance: 5000, targetType: "speed" });
+    expect(step.customTargetSpeedLow).toBe(2.778);
+    expect(step.customTargetSpeedHigh).toBe(3.03);
+    expect(step.notes).toBeUndefined();
+  });
+
+  it("writes a zone-only target as that heart-rate zone, and no target as an open step", async () => {
+    const zone = await planned({ kind: "run", type: "z2", duration_min: 30, max_distance_m: 7000, target: { zone: 2 } });
+    expect(zone.workoutStepMesgs[0]).toMatchObject({ targetType: "heartRate", targetHrZone: 2 });
+    const open = await planned({ kind: "run", type: "free", duration_min: 30, max_distance_m: 7000 });
+    expect(open.workoutStepMesgs[0]).toMatchObject({ targetType: "open" });
+    expect(open.workoutMesgs[0].wktName).toBe("Course");
+  });
+
+  it("cuts a note longer than a FIT field between two characters", async () => {
+    const note = "Douleur au pied ou au tendon d'Achille : arrête-toi, étire. ".repeat(8).slice(0, 500);
+    const fit = await planned({ ...EASY, note });
+    const written = fit.workoutStepMesgs[0].notes as string;
+    const bytes = new TextEncoder().encode(written).length;
+    expect(bytes).toBeGreaterThanOrEqual(251);
+    expect(bytes).toBeLessThanOrEqual(254);
+    expect(`Max 7000 m. ${note}`.startsWith(written)).toBe(true);
   });
 });
 

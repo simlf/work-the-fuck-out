@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
+import { workoutFile, type RunItem } from "./fit";
 
 export interface Env {
   DB: D1Database;
@@ -796,12 +797,17 @@ app.get("/v1/agenda", AGENT, async (c) => {
   return c.json({ from, to, days: await agendaDays(c.env.DB, from, to) });
 });
 
-// Watch-facing: one day, strength refs resolved against the rotation, run and cardio items as stored
-// (already compact). The caller passes its own local date.
-app.get("/v1/today", ANY, async (c) => {
+// The watch passes its own local date: the server never guesses the day for it.
+function watchDate(c: Context<App>): string {
   const date = c.req.query("date");
   if (date === undefined) throw new BadRequest("date is required (YYYY-MM-DD, the watch's local date)");
-  validDate(date, "date");
+  return validDate(date, "date");
+}
+
+// Watch-facing: one day, strength refs resolved against the rotation, run and cardio items as stored
+// (already compact).
+app.get("/v1/today", ANY, async (c) => {
+  const date = watchDate(c);
   const rows = await agendaRows(c.env.DB, date, date);
   const plan = await latestPlan(c.env.DB);
   const next = plan ? await nextRotationSession(c.env.DB, plan.rotation) : null;
@@ -817,6 +823,16 @@ app.get("/v1/today", ANY, async (c) => {
   });
   const updated = rows.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), "");
   return c.json({ date, plan_version: plan?.version ?? null, updated_at: updated || null, items });
+});
+
+// The day's first planned run as a Garmin workout file, for the watch to hand to its native Run app.
+app.get("/v1/today/run.fit", ANY, async (c) => {
+  const date = watchDate(c);
+  const run = (await agendaRows(c.env.DB, date, date)).find((r) => r.item.kind === "run");
+  if (!run) return c.json({ error: `no run planned on ${date}` }, 404);
+  return new Response(workoutFile(run.item as RunItem, new Date()), {
+    headers: { "content-type": "application/vnd.ant.fit", "content-disposition": `attachment; filename="run-${date}.fit"` },
+  });
 });
 
 // ---- runs: what was actually done (runs and other cardio), matched to the agenda -----------
