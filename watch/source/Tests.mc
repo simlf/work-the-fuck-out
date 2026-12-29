@@ -13,6 +13,9 @@ function setUpStore() as Void {
     gBuiltInOverride = null;
     gSend = null;
     gSync = null;
+    gAppWorkouts = null;
+    gExit = null;
+    gRunFocus = null;
 }
 
 (:testhelper)

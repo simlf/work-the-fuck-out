@@ -6,7 +6,8 @@ import Toybox.Lang;
 //
 // Stored value "td": {"d": "YYYY-MM-DD", "v": plan version, "i": [item, ...]} with item
 //   strength {"k": "s", "s": session id, "n": session name}
-//   run      {"k": "r", "t": type, "d": minutes, "m": metres, "x": cap in metres, "h": [lo, hi] bpm, "z": zone}
+//   run      {"k": "r", "t": type, "d": minutes, "m": metres, "x": cap in metres, "h": [lo, hi] bpm, "z": zone,
+//             "o": note}
 //   cardio   {"k": "c", "t": modality, "n": name, "d": minutes, "m": metres, "h": [lo, hi] bpm, "z": zone}
 // Any absent field is simply not planned. Items of kinds this watch does not know are dropped.
 module Today {
@@ -28,6 +29,7 @@ module Today {
                 copy(it, "type", c, "t");
                 copyTarget(it, c);
                 copy(it, "max_distance_m", c, "x");
+                copy(it, "note", c, "o");
             } else if ("cardio".equals(kind)) {
                 c = {"k" => "c"};
                 copy(it, "modality", c, "t");
@@ -84,6 +86,18 @@ module Today {
             var s = items[i]["s"];
             if ("s".equals(items[i]["k"]) && s instanceof String && Program.knows(s as String)) {
                 return s as String;
+            }
+        }
+        return null;
+    }
+
+    // The first run planned today: the one the server's workout file describes.
+    function run(items as Array<Dictionary>?) as Dictionary? {
+        if (items != null) {
+            for (var i = 0; i < items.size(); i++) {
+                if ("r".equals(items[i]["k"])) {
+                    return items[i];
+                }
             }
         }
         return null;

@@ -47,6 +47,19 @@ On any rest, when the list is too long for the screen (a swap, or a long name wi
 epaules halteres assis 32 kg/main`), the "+/- 15 s" hint is hidden so the list keeps its space; the countdown
 always stays.
 
+## Starting a planned run
+
+When today's agenda holds a run and its workout file reached the watch (see `docs/watch-sync.md`), START on the run
+line opens Garmin's own Run with that workout. UP moves START between the strength session and the run line: the
+run line is marked `> ... <` and the hint reads `START course`. It starts on the strength session when one is
+planned today, and on the run when the day has only the run. Without a file the home screen is unchanged.
+
+The run's note is shown first, over as many pages as it needs (START or DOWN for the next one), because the
+workout file keeps only the start of it: in the simulator, the first 50 characters of a step's note, so the distance
+cap survives but the closing sentence on when to stop for pain does not. What a real watch keeps has not been
+checked. START on the last page hands over, and the watch asks to launch the workout. A run without a note is handed
+over at once.
+
 ## Install on the watch
 
 By cable, from the Mac (Docker/OrbStack running):

@@ -74,6 +74,30 @@ function sessionToDo() as String {
     return today != null ? today : Store.nextSession();
 }
 
+// What UP picked on the home screen: true for the run line, null while nothing was picked.
+var gRunFocus as Boolean? = null;
+
+// Whether START is on the run line. Never without a workout file to start; with one, the run line has it from the
+// outset on a day with no strength session planned.
+function runFocused(date as String) as Boolean {
+    if (RunFile.workout(date) == null) {
+        return false;
+    }
+    var picked = gRunFocus;
+    return picked != null ? picked : Today.session(Today.items(date)) == null;
+}
+
+// START on the run line: the run's note first when it has one, then native Run.
+function startRun(date as String) as Void {
+    var run = Today.run(Today.items(date));
+    if (run != null && run["o"] instanceof String) {
+        var v = new RunNoteView(date, run);
+        WatchUi.pushView(v, new RunNoteDelegate(v), WatchUi.SLIDE_LEFT);
+    } else {
+        RunFile.handOver(date);
+    }
+}
+
 // Home screen: the session to do, then today's runs and other cardio from the agenda, then the sync state.
 class StartView extends WatchUi.View {
     function initialize() {
@@ -81,7 +105,10 @@ class StartView extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        var items = Today.items(Fmt.localDate());
+        var date = Fmt.localDate();
+        var items = Today.items(date);
+        var ready = RunFile.workout(date) != null;
+        var onRun = runFocused(date);
         var planned = Today.session(items);
         var id = planned != null ? planned : Store.nextSession();
         var name = Program.nameOf(id);
@@ -92,15 +119,21 @@ class StartView extends WatchUi.View {
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
         var rows = [
             [Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, planned != null ? "Aujourd'hui" : "Prochaine seance"],
-            [Graphics.FONT_LARGE, Graphics.COLOR_ORANGE, id]
+            [Graphics.FONT_LARGE, onRun ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_ORANGE, id]
         ];
         var extra = Today.cardio(items);
         if (extra.size() == 0) {
             rows.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, subtitle]);   // no room for it next to a run
         }
+        var run = Today.run(items);
+        if (ready && run != null && extra.indexOf(run) >= 2) {
+            extra = [extra[0], run];   // the run that can be started is always on screen
+        }
         for (var i = 0; i < extra.size() && i < 2; i++) {
             var d = Today.describe(extra[i]);
-            rows.add([Graphics.FONT_XTINY, Graphics.COLOR_GREEN, d[0]]);
+            var picked = onRun && extra[i] == run;
+            rows.add([Graphics.FONT_XTINY, picked ? Graphics.COLOR_YELLOW : Graphics.COLOR_GREEN,
+                      picked ? "> " + d[0] + " <" : d[0]]);
             if (d[1].length() > 0) {
                 rows.add([Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, d[1]]);
             }
@@ -111,7 +144,11 @@ class StartView extends WatchUi.View {
         }
         Fmt.stack(dc, rows, 30 + fh, dc.getHeight() - 30 - 2 * fh);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() - 22 - 2 * fh, Graphics.FONT_XTINY, "START go\nBAS autre", Graphics.TEXT_JUSTIFY_CENTER);
+        var hint = "START go\nBAS autre";
+        if (ready) {
+            hint = onRun ? "START course\nHAUT muscu" : "START go - BAS autre\nHAUT course";
+        }
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() - 22 - 2 * fh, Graphics.FONT_XTINY, hint, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -121,7 +158,23 @@ class StartDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
-        startWorkout(sessionToDo());
+        var date = Fmt.localDate();
+        if (runFocused(date)) {
+            startRun(date);
+        } else {
+            startWorkout(sessionToDo());
+        }
+        return true;
+    }
+
+    // UP moves START between the strength session and the run line, when the run can be started.
+    function onPreviousPage() as Boolean {
+        var date = Fmt.localDate();
+        if (RunFile.workout(date) == null) {
+            return false;
+        }
+        gRunFocus = !runFocused(date);
+        WatchUi.requestUpdate();
         return true;
     }
 
