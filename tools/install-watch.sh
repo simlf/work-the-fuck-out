@@ -5,6 +5,9 @@
 # cable costs seconds. Only the push writes to the watch.
 set -e
 cd "$(dirname "$0")/.."
+# The build takes its server address and tokens from secrets/watch.env (git-ignored). Refuse first, before any watch
+# or build step, when that file is missing or a value is empty: an app without them cannot sync.
+python3 tools/private_watch.py check || exit 1
 NAME=$(python3 tools/wtfo_profile.py get name)
 APP_NAME=$(python3 tools/wtfo_profile.py get app_name)
 # The file name on the watch is the app name; keeping it stable makes the watch replace the old install.
@@ -47,7 +50,11 @@ if [ "$had_key" = 0 ] && [ "$(python3 tools/wtfo_profile.py get signing_key.sour
     "Use the checkout and profile that installed it, or remove $PRG from the watch first if you mean to replace it."
 fi
 
-mise run build
+# The tracked watch keeps empty defaults; the private copy with the values is built under build/ (git-ignored).
+mise run program
+mise run key
+JUNGLE=$(python3 tools/private_watch.py stage) || exit 1
+tools/ciq.sh "$JUNGLE" "$LOCAL" -w
 [ -s "$LOCAL" ] || fail "the build left no $LOCAL."
 SIZE=$(wc -c < "$LOCAL" | tr -d ' ')
 

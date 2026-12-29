@@ -10,6 +10,7 @@ import Toybox.Test;
 function setUpStore() as Void {
     Application.Storage.clearValues();
     gConfigOverride = null;
+    gBuiltInOverride = null;
     gSend = null;
     gSync = null;
 }

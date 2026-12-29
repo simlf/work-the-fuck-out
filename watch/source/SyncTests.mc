@@ -620,3 +620,22 @@ function testHistoryFromBeforeSyncExistedIsUploadedOnce(logger as Test.Logger) a
     offline();
     return true;
 }
+
+// Intent (WOTF-10 fix): an empty saved setting falls back to the value built into the app, a saved one still wins.
+(:test)
+function testAnEmptySavedSettingFallsBackToTheBuiltInValue(logger as Test.Logger) as Boolean {
+    setUpStore();
+    gBuiltInOverride = {"serverUrl" => "http://built-in.test/", "watchToken" => "built-in-token",
+        "cfAccessId" => "built-in-id", "cfAccessSecret" => "built-in-secret"};
+    gConfigOverride = {"serverUrl" => "  ", "watchToken" => "", "cfAccessId" => "", "cfAccessSecret" => ""};
+    Test.assertEqual(Config.baseUrl(), "http://built-in.test");
+    Test.assert(Config.ready());
+    Test.assertEqual(Config.headers(false)["Authorization"], "Bearer built-in-token");
+    Test.assertEqual(Config.headers(false)["CF-Access-Client-Id"], "built-in-id");
+    Test.assertEqual(Config.headers(false)["CF-Access-Client-Secret"], "built-in-secret");
+    gConfigOverride = {"serverUrl" => "http://saved.test", "watchToken" => "saved-token", "cfAccessId" => "", "cfAccessSecret" => ""};
+    Test.assertEqual(Config.baseUrl(), "http://saved.test");
+    Test.assertEqual(Config.get(Config.WATCH_TOKEN), "saved-token");
+    offline();
+    return true;
+}
