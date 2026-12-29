@@ -39,11 +39,21 @@ class FakeWorkout {
     }
 
     function toIntent() as String {
+        if (shelf.refuses) {
+            throw new Refusal();
+        }
         return "intent " + id.toString();
     }
 
     function remove() as Void {
         shelf.drop(id);
+    }
+}
+
+(:testhelper)
+class Refusal extends Lang.Exception {
+    function initialize() {
+        Exception.initialize();
     }
 }
 
@@ -82,6 +92,8 @@ class FakeShelf {
     function list() as FakeList {
         return new FakeList(owned);
     }
+
+    var refuses as Boolean = false;
 
     function exit(intent as Object) as Void {
         launched.add(intent);
@@ -216,6 +228,8 @@ function testAChangedRunNeverStartsTheEarlierWorkout(logger as Test.Logger) as B
         open.select();
     }
     Test.assertEqual(shelf.launched.size(), 0);
+    open.onUpdate(dc);
+    Test.assertEqual(open.footer, "Course modifiee");
     // the new file arrives: offered again, but the note read before the change still hands nothing over
     net.routes["GET /v1/today/run.fit"] = [200, new FakeList([shelf.add(42)])];
     syncNow();
@@ -229,6 +243,30 @@ function testAChangedRunNeverStartsTheEarlierWorkout(logger as Test.Logger) as B
         fresh.select();
     }
     assertList(shelf.launched, ["intent 42"]);
+    offline();
+    return true;
+}
+
+// The watch itself refuses the hand-over of an unchanged run: the note screen says so, not that the run changed.
+(:test)
+function testAWatchRefusingTheHandOverSaysSo(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var shelf = new FakeShelf();
+    var net = serverWithRunFile(shelf, 41);
+    net.routes["GET /v1/today"] = todayAnswer("2026-12-29T06:00:00.000Z", [authorRun()]);
+    shelf.refuses = true;
+    onlineWith(net);
+    syncNow();
+    net.pump();
+    var date = Fmt.localDate();
+    var view = new RunNoteView(date, Today.run(Today.items(date)) as Dictionary);
+    var dc = screen();
+    view.onUpdate(dc);
+    for (var p = 0; p < view.pages; p++) {
+        view.select();
+    }
+    view.onUpdate(dc);
+    Test.assertEqual(view.footer, "Envoi refuse");
     offline();
     return true;
 }

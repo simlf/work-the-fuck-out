@@ -16,6 +16,7 @@ class RunNoteView extends WatchUi.View {
     var perPage as Number = 1;
     var refused as Boolean = false;
     var headLines as Array<String> = [] as Array<String>;   // title and target as last drawn
+    var footer as String = "";     // the bottom line as last drawn
 
     function initialize(day as String, run as Dictionary) {
         View.initialize();
@@ -49,15 +50,15 @@ class RunNoteView extends WatchUi.View {
         var bottom = dc.getHeight() - 24 - fh;
         layoutPages(split(Fmt.wrap(dc, note, font, dc.getWidth() * 3 / 4)), (bottom - y) / fh);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var shown = pageLines();
-        var top = y + (bottom - y - shown.size() * fh) / 2;
-        for (var i = 0; i < shown.size(); i++) {
-            dc.drawText(cx, top + i * fh, font, shown[i], Graphics.TEXT_JUSTIFY_CENTER);
+        var body = pageLines();
+        var top = y + (bottom - y - body.size() * fh) / 2;
+        for (var i = 0; i < body.size(); i++) {
+            dc.drawText(cx, top + i * fh, font, body[i], Graphics.TEXT_JUSTIFY_CENTER);
         }
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         var why = RunFile.same(shown, Today.updatedAt(date)) ? "Envoi refuse" : "Course modifiee";
-        var hint = refused ? why : (page < pages - 1 ? "START suite " + (page + 1).toString() + "/" + pages.toString() : "START Course");
-        dc.drawText(cx, bottom, font, hint, Graphics.TEXT_JUSTIFY_CENTER);
+        footer = refused ? why : (page < pages - 1 ? "START suite " + (page + 1).toString() + "/" + pages.toString() : "START Course");
+        dc.drawText(cx, bottom, font, footer, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // Pages are evened out, so that the last one does not strand the end of the closing sentence on its own.
