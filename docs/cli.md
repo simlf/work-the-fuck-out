@@ -36,6 +36,8 @@ cli/wtfo limits set run-max-distance --meters 7000 --until 2027-01-15   # owner 
 
 Config: `WTFO_URL` and `WTFO_TOKEN`, or an optional SOPS-encrypted `secrets/wtfo.enc.yaml` (keys `url`, `agent_token`) that you create yourself.
 The agent token can do everything; the watch token only reads the plan and uploads workouts.
+Whitespace around a value, such as the line break a pasted token ends in, is dropped. A control or non-ASCII character
+inside one is an error that names the setting, never its value.
 
 The deployed API sits behind Cloudflare Access (service tokens). When `WTFO_CF_ACCESS_CLIENT_ID` and
 `WTFO_CF_ACCESS_CLIENT_SECRET` are set, or `cf_access_client_id` and `cf_access_client_secret` are in

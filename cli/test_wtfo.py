@@ -429,6 +429,72 @@ class CloudflareAccessHeaders(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn(f"HTTP {status}: blocked before the API", err)
 
+    def test_whitespace_around_a_setting_is_dropped(self):
+        # Bug: a token ending in a line break, as a pasted one often does, exited 1 with the token in a traceback.
+        server = StubServer()
+        self.addCleanup(server.close)
+        env = {"WTFO_URL": server.url, "WTFO_TOKEN": "agent-bearer", **ACCESS}
+        for name in env:
+            with self.subTest(name):
+                code, _, err = wtfo("plan", "show", env={**env, name: f" {env[name]}\r\n"})
+                self.assertEqual(code, 0, err)
+                self.assertEqual(server.seen[-1]["path"], "/v1/plan")
+                headers = server.seen[-1]["headers"]
+                self.assertEqual(headers["authorization"], "Bearer agent-bearer")
+                self.assertEqual(headers["cf-access-client-id"], "abc123.access")
+                self.assertEqual(headers["cf-access-client-secret"], "very-secret-service-token")
+
+    def test_a_setting_that_cannot_be_a_header_is_refused_by_name_only(self):
+        # Bug: http.client quoted the whole value in its error for a line break, and one character of it for a
+        # non-ASCII one. It sent the others (escape, a line break and a space) as they were.
+        server = StubServer()
+        self.addCleanup(server.close)
+        env = {"WTFO_URL": server.url, "WTFO_TOKEN": "agent-bearer", **ACCESS}
+        for name in ("WTFO_TOKEN", "WTFO_CF_ACCESS_CLIENT_ID", "WTFO_CF_ACCESS_CLIENT_SECRET"):
+            for char in ("\n", "\n ", "\r", "\x1b", "\u2026"):
+                with self.subTest(name, char=char):
+                    code, out, err = wtfo("plan", "show", env={**env, name: f"first-half{char}second-half"})
+                    self.assertEqual(code, 1)
+                    self.assertIn(f"wtfo: {name} contains a control or non-ASCII character", err)
+                    for secret in ("first-half", "second-half", "u2026", "Traceback"):
+                        self.assertNotIn(secret, out + err)
+        self.assertEqual(server.seen, [])
+
+    def test_the_secrets_file_follows_the_same_two_rules(self):
+        # Same bug, with the values of secrets/wtfo.enc.yaml.
+        secrets = {"url": "http://u\n", "agent_token": "agent-bearer\n", "cf_access_client_id": "abc123.access\n",
+                   "cf_access_client_secret": "very-secret-service-token\n"}
+        with mock.patch.dict(os.environ, {**NO_ACCESS, "WTFO_URL": "", "WTFO_TOKEN": ""}):
+            with mock.patch.object(cli, "sops_values", return_value=secrets):
+                self.assertEqual(cli.config(), ("http://u", "agent-bearer",
+                                                {"CF-Access-Client-Id": "abc123.access",
+                                                 "CF-Access-Client-Secret": "very-secret-service-token"}))
+            for key in ("agent_token", "cf_access_client_id", "cf_access_client_secret"):
+                err = io.StringIO()
+                with self.subTest(key), redirect_stderr(err), \
+                        mock.patch.object(cli, "sops_values", return_value={**secrets, key: "first-half\nsecond-half"}):
+                    self.assertEqual(cli.main(["plan", "show"]), 1)
+                    self.assertIn(f"wtfo: {key} in wtfo.enc.yaml contains a control", err.getvalue())
+                    self.assertNotIn("half", err.getvalue())
+
+    def test_an_answer_that_repeats_the_credentials_is_printed_without_them(self):
+        # Intent: no error output contains the token or the Access pair, even when a proxy's error repeats the headers.
+        sent = "Bearer agent-bearer abc123.access very-secret-service-token"
+        for what, status, body, location in (
+                ("the API's JSON error", 400, json.dumps({"error": f"bad request: {sent}"}), None),
+                ("an error page", 502, f"<html>{sent}</html>", None),
+                ("a page cut at 200 characters, inside the token", 502, "x" * 185 + sent, None),
+                ("a redirect", 302, "", f"http://127.0.0.1/{sent.replace(' ', '/')}")):
+            with self.subTest(what):
+                server = StubServer(status, body.encode(), location=location)
+                self.addCleanup(server.close)
+                code, out, err = wtfo("plan", "show", env={"WTFO_URL": server.url, "WTFO_TOKEN": "agent-bearer", **ACCESS})
+                self.assertEqual(code, 1)
+                self.assertIn(f"HTTP {status}: ", err)
+                self.assertIn("[hidden]", err)
+                for secret in ("agent-b", "abc123", "very-secret"):
+                    self.assertNotIn(secret, out + err)
+
     def test_the_api_own_403_keeps_its_message(self):
         code, _, err = self.run_cli(NO_ACCESS, "plan", "show", status=403, body=b'{"error": "forbidden"}')
         self.assertEqual(code, 1)

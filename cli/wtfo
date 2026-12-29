@@ -82,17 +82,35 @@ def sops_values():
     return json.loads(out)
 
 
+def clean(name, value):
+    """A setting without the whitespace around it: a pasted or piped value often ends in a line break.
+
+    http.client quotes a header value it cannot send in its error, so such a value must stop here.
+    """
+    value = str(value or "").strip()
+    if not (value.isascii() and value.isprintable()):
+        raise CliError(f"{name} contains a control or non-ASCII character; set it again (its value is not shown)")
+    return value
+
+
+def from_env(name):
+    return clean(name, os.environ.get(name))
+
+
+def from_file(data, key):
+    return clean(f"{key} in {SECRETS.name}", data.get(key))
+
+
 def config():
     """(url, token, access headers). The Access headers are {} unless a service token is configured."""
-    url, token = os.environ.get("WTFO_URL"), os.environ.get("WTFO_TOKEN")
-    access_id = os.environ.get("WTFO_CF_ACCESS_CLIENT_ID") or None
-    access_secret = os.environ.get("WTFO_CF_ACCESS_CLIENT_SECRET") or None
+    url, token = from_env("WTFO_URL"), from_env("WTFO_TOKEN")
+    access_id, access_secret = from_env("WTFO_CF_ACCESS_CLIENT_ID"), from_env("WTFO_CF_ACCESS_CLIENT_SECRET")
     if not url or not token:
         data = sops_values()
-        url = url or data.get("url")
-        token = token or data.get("agent_token")
-        access_id = access_id or data.get("cf_access_client_id")
-        access_secret = access_secret or data.get("cf_access_client_secret")
+        url = url or from_file(data, "url")
+        token = token or from_file(data, "agent_token")
+        access_id = access_id or from_file(data, "cf_access_client_id")
+        access_secret = access_secret or from_file(data, "cf_access_client_secret")
     elif (not access_id or not access_secret) and SECRETS.exists():
         # url and token came from the environment: the Access token is optional, so a file that
         # cannot be decrypted here must not break a call that did not need it.
@@ -100,8 +118,8 @@ def config():
             data = sops_values()
         except CliError:
             data = {}
-        access_id = access_id or data.get("cf_access_client_id")
-        access_secret = access_secret or data.get("cf_access_client_secret")
+        access_id = access_id or from_file(data, "cf_access_client_id")
+        access_secret = access_secret or from_file(data, "cf_access_client_secret")
     if not url or not token:
         raise CliError("set WTFO_URL and WTFO_TOKEN (or create secrets/wtfo.enc.yaml)")
     if bool(access_id) != bool(access_secret):
@@ -124,22 +142,28 @@ NO_ACCESS_SENT = ("no Cloudflare Access service token sent: set WTFO_CF_ACCESS_C
                   "WTFO_CF_ACCESS_CLIENT_SECRET")
 
 
-def http_error_detail(err, access):
+def http_error_detail(err, token, access):
     """What an HTTP error answer means, for the person reading stderr."""
+    def hide(text):
+        # An error page or a redirect may repeat the request's headers.
+        for secret in (token, *access.values()):
+            text = text.replace(secret, "[hidden]")
+        return text
+
     body = err.read().decode(errors="replace")
     if 300 <= err.code < 400:
         # The API never redirects: this is Access sending the caller to its login page, or a wrong WTFO_URL.
         # The query is left out, it only holds the login page's own state.
-        target = (err.headers.get("Location") or "an unnamed address").split("?")[0]
+        target = hide(err.headers.get("Location") or "an unnamed address").split("?")[0]
         hint = "" if access else f"; {NO_ACCESS_SENT}"
         return f"blocked before the API (redirected to {target}, not followed{hint})"
     try:
-        return json.loads(body).get("error", body)
+        return hide(str(json.loads(body).get("error", body)))
     except (ValueError, AttributeError):
         # not the API's own JSON error: probably the Cloudflare Access page in front of it
         if err.code in (401, 403) and not access:
             return f"blocked before the API ({NO_ACCESS_SENT})"
-        return body[:200]
+        return hide(body)[:200]  # hidden first: the cut could leave half a secret, which would no longer match
 
 
 def request(method, path, payload=None):
@@ -152,7 +176,7 @@ def request(method, path, payload=None):
         with OPENER.open(req, timeout=30) as res:
             return json.loads(res.read() or b"null")
     except urllib.error.HTTPError as err:
-        raise CliError(f"{method} {path}: HTTP {err.code}: {http_error_detail(err, access)}")
+        raise CliError(f"{method} {path}: HTTP {err.code}: {http_error_detail(err, token, access)}")
     except urllib.error.URLError as err:
         raise CliError(f"cannot reach {url}: {err.reason}")
 
