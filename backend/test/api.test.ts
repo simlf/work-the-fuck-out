@@ -637,8 +637,7 @@ describe("January agenda file (profiles/author/agendas/agenda_2027-01-04.json)",
   });
 });
 
-// Intent: "a read route that returns one day's first planned run as a Garmin FIT workout file, so the watch app can
-// hand it to native Run" (part run-workout-file of the approved plan).
+// Intent: the day's first planned run is served as a Garmin FIT workout file a watch app can hand to native Run.
 describe("run workout file (GET /v1/today/run.fit)", () => {
   const DAY_OF_RUN = "2027-01-05";
   const file = JANUARY_AGENDA as { days: { date: string; items: Record<string, any>[] }[] };
@@ -731,14 +730,23 @@ describe("run workout file (GET /v1/today/run.fit)", () => {
     expect(open.workoutMesgs[0].wktName).toBe("Course");
   });
 
-  it("cuts a note longer than a FIT field between two characters", async () => {
+  it("cuts the middle of a note longer than a FIT field, keeping the cap and the stop-on-pain sentence", async () => {
+    expect((await putAgenda(file)).status).toBe(200);
+    const run = itemOn("2027-01-26", "run");
+    const [head, tail] = (await decode(await get("2027-01-26"))).workoutStepMesgs[0].notes.split(" ... ");
+    expect(`Max ${run.max_distance_m} m. ${run.note}`.startsWith(head)).toBe(true);
+    expect(head.startsWith(`Max ${run.max_distance_m} m. `)).toBe(true);
+    expect(run.note.endsWith(tail)).toBe(true);
+    expect(tail.endsWith("Douleur au pied, mollet ou tendon d'Achille : on coupe.")).toBe(true);
+    expect(new TextEncoder().encode(`${head} ... ${tail}`).length).toBeLessThanOrEqual(254);
+  });
+
+  it("cuts an accented note between two characters", async () => {
     const note = "Douleur au pied ou au tendon d'Achille : arrête-toi, étire. ".repeat(8).slice(0, 500);
-    const fit = await planned({ ...EASY, note });
-    const written = fit.workoutStepMesgs[0].notes as string;
-    const bytes = new TextEncoder().encode(written).length;
-    expect(bytes).toBeGreaterThanOrEqual(251);
-    expect(bytes).toBeLessThanOrEqual(254);
-    expect(`Max 7000 m. ${note}`.startsWith(written)).toBe(true);
+    const [head, tail] = (await planned({ ...EASY, note })).workoutStepMesgs[0].notes.split(" ... ");
+    expect(`Max 7000 m. ${note}`.startsWith(head)).toBe(true);
+    expect(note.endsWith(tail)).toBe(true);
+    expect(new TextEncoder().encode(`${head} ... ${tail}`).length).toBeGreaterThanOrEqual(251);
   });
 });
 

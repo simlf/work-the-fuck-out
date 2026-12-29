@@ -76,7 +76,8 @@ An autonomous coach writes the agenda, so the server bounds what a write can do.
 - A step has one target: the heart-rate band, else the pace band, else the zone (the run's own `target` only), else
   none. With `steps`, the run's `target` is not used.
 - `max_distance_m` cannot end a timed step, so it is written with the run's `note` in the first step's note
-  (`Max 7000 m. ...`), cut at the 254 bytes a FIT field holds.
+  (`Max 7000 m. ...`). Past the 254 bytes a FIT field holds, the middle is replaced by ` ... `, so the cap and the note's
+  last sentences stay.
 
 ## Safety limits
 

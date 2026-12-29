@@ -33,13 +33,16 @@ type Field = [num: number, type: number, value: number | string];
 
 const le = (v: number, size: number) => Array.from({ length: size }, (_, i) => (v >>> (8 * i)) & 0xff);
 
-// Null-terminated UTF-8. A field is at most 255 bytes long, so longer text is cut between two characters.
+const TEXT_BYTES = 254;   // a field is at most 255 bytes long, the last one being the null that ends a string
+const byteLength = (s: string) => new TextEncoder().encode(s).length;
+
+// Null-terminated UTF-8, longer text cut between two characters.
 function cString(s: string): number[] {
   const encoder = new TextEncoder();
   const out: number[] = [];
   for (const char of s) {
     const bytes = encoder.encode(char);
-    if (out.length + bytes.length > 254) break;
+    if (out.length + bytes.length > TEXT_BYTES) break;
     out.push(...bytes);
   }
   return [...out, 0];
@@ -103,8 +106,17 @@ function fitSteps(item: RunItem): FitStep[] {
 }
 
 // A step has one duration, so a distance cap on a timed run can only be told in the first step's note.
+// A note too long for a field loses its middle: the cap opens it, and the plan's notes close on when to stop for pain.
 function firstNote(item: RunItem): string {
-  return [item.max_distance_m === undefined ? "" : `Max ${item.max_distance_m} m.`, item.note ?? ""].filter(Boolean).join(" ");
+  const text = [item.max_distance_m === undefined ? "" : `Max ${item.max_distance_m} m.`, item.note ?? ""].filter(Boolean).join(" ");
+  if (byteLength(text) <= TEXT_BYTES) return text;
+  const mark = " ... ";
+  const side = Math.floor((TEXT_BYTES - mark.length) / 2);
+  const chars = [...text];
+  let head = "", tail = "";
+  for (let i = 0; byteLength(head + chars[i]) <= side; i++) head += chars[i];
+  for (let i = chars.length - 1; byteLength(chars[i] + tail) <= side; i--) tail = chars[i] + tail;
+  return head + mark + tail;
 }
 
 export function workoutFile(item: RunItem, createdAt: Date): Uint8Array<ArrayBuffer> {
