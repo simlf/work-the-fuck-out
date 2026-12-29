@@ -36,17 +36,8 @@ const le = (v: number, size: number) => Array.from({ length: size }, (_, i) => (
 const TEXT_BYTES = 254;   // a field is at most 255 bytes long, the last one being the null that ends a string
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
-// Null-terminated UTF-8, longer text cut between two characters.
-function cString(s: string): number[] {
-  const encoder = new TextEncoder();
-  const out: number[] = [];
-  for (const char of s) {
-    const bytes = encoder.encode(char);
-    if (out.length + bytes.length > TEXT_BYTES) break;
-    out.push(...bytes);
-  }
-  return [...out, 0];
-}
+// Null-terminated UTF-8. firstNote cuts the only text that can exceed a field: names stop at 80 characters.
+const cString = (s: string) => [...new TextEncoder().encode(s), 0];
 
 // Strings are written at their exact length, so every message carries its own definition (all on local type 0).
 function message(global: number, fields: Field[]): number[] {

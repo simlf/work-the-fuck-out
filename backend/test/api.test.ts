@@ -741,12 +741,10 @@ describe("run workout file (GET /v1/today/run.fit)", () => {
     expect(new TextEncoder().encode(`${head} ... ${tail}`).length).toBeLessThanOrEqual(254);
   });
 
-  it("cuts an accented note between two characters", async () => {
-    const note = "Douleur au pied ou au tendon d'Achille : arrête-toi, étire. ".repeat(8).slice(0, 500);
-    const [head, tail] = (await planned({ ...EASY, note })).workoutStepMesgs[0].notes.split(" ... ");
-    expect(`Max 7000 m. ${note}`.startsWith(head)).toBe(true);
-    expect(note.endsWith(tail)).toBe(true);
-    expect(new TextEncoder().encode(`${head} ... ${tail}`).length).toBeGreaterThanOrEqual(251);
+  it("cuts a long note between two characters", async () => {
+    // three bytes each, so that 124 bytes from either end stop inside a character
+    const notes = (await planned({ ...EASY, note: "€".repeat(200) })).workoutStepMesgs[0].notes;
+    expect(notes).toBe(`Max 7000 m. ${"€".repeat(37)} ... ${"€".repeat(41)}`);
   });
 });
 
