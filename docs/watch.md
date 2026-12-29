@@ -60,6 +60,9 @@ cap survives but the closing sentence on when to stop for pain does not. What a 
 checked. START on the last page hands over, and the watch asks to launch the workout. A run without a note is handed
 over at once.
 
+If the day's agenda changes while the note is open, its last page reads `Course modifiee` and hands nothing over:
+BACK, then START again, shows the new note.
+
 ## Install on the watch
 
 By cable, from the Mac (Docker/OrbStack running):

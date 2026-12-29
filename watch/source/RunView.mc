@@ -9,15 +9,18 @@ class RunNoteView extends WatchUi.View {
     var title as String;
     var detail as String;
     var note as String;
+    var shown;                     // the day's updated_at when this note was read
     var page as Number = 0;
     var lines as Array<String> = [] as Array<String>;
     var pages as Number = 0;       // 0 until drawn: nothing is handed over before the note was on screen
     var perPage as Number = 1;
     var refused as Boolean = false;
+    var headLines as Array<String> = [] as Array<String>;   // title and target as last drawn
 
     function initialize(day as String, run as Dictionary) {
         View.initialize();
         date = day;
+        shown = Today.updatedAt(day);
         var d = Today.describe(run);
         title = d[0];
         detail = d[1];
@@ -32,10 +35,14 @@ class RunNoteView extends WatchUi.View {
         var fh = dc.getFontHeight(font);
         var y = 56;   // higher, the round screen cuts the title's ends
         var head = [[Graphics.COLOR_GREEN, title], [Graphics.COLOR_LT_GRAY, detail]];
+        headLines = [] as Array<String>;
         for (var i = 0; i < head.size(); i++) {
-            if ((head[i][1] as String).length() > 0) {
-                dc.setColor(head[i][0] as Graphics.ColorType, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx, y, font, head[i][1] as String, Graphics.TEXT_JUSTIFY_CENTER);
+            // the round screen is narrow this high up: a long title or target takes a second line
+            var wrapped = split(Fmt.wrap(dc, head[i][1] as String, font, dc.getWidth() * (i == 0 ? 14 : 15) / 20));
+            dc.setColor(head[i][0] as Graphics.ColorType, Graphics.COLOR_TRANSPARENT);
+            for (var k = 0; k < wrapped.size(); k++) {
+                dc.drawText(cx, y, font, wrapped[k], Graphics.TEXT_JUSTIFY_CENTER);
+                headLines.add(wrapped[k]);
                 y += fh;
             }
         }
@@ -48,7 +55,8 @@ class RunNoteView extends WatchUi.View {
             dc.drawText(cx, top + i * fh, font, shown[i], Graphics.TEXT_JUSTIFY_CENTER);
         }
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        var hint = refused ? "Envoi refuse" : (page < pages - 1 ? "START suite " + (page + 1).toString() + "/" + pages.toString() : "START Course");
+        var why = RunFile.same(shown, Today.updatedAt(date)) ? "Envoi refuse" : "Course modifiee";
+        var hint = refused ? why : (page < pages - 1 ? "START suite " + (page + 1).toString() + "/" + pages.toString() : "START Course");
         dc.drawText(cx, bottom, font, hint, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
@@ -88,7 +96,7 @@ class RunNoteView extends WatchUi.View {
             turn(1);
             return;
         }
-        refused = !RunFile.handOver(date);
+        refused = !RunFile.handOver(date, shown);
         WatchUi.requestUpdate();
     }
 

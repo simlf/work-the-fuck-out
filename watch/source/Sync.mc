@@ -304,7 +304,8 @@ class SyncEngine {
         trace("today -> " + code.toString());
         if (code == 200 && data instanceof Dictionary && (data as Dictionary)["items"] instanceof Array) {
             var pv = (data as Dictionary)["plan_version"];
-            Today.save(date, pv instanceof Number ? pv as Number : null, (data as Dictionary)["items"] as Array);
+            Today.save(date, pv instanceof Number ? pv as Number : null, (data as Dictionary)["updated_at"],
+                (data as Dictionary)["items"] as Array);
             WatchUi.requestUpdate();
             if (Today.run(Today.items(date)) != null) {
                 getRunFile();
@@ -324,17 +325,19 @@ class SyncEngine {
                 Communications.HTTP_RESPONSE_CONTENT_TYPE_FIT, method(:onRunFile));
         } catch (e) {
             trace("run file request refused");
-            RunFile.forget();
             sendNext();
         }
     }
 
     function onRunFile(code as Number, data) as Void {
         trace("run file -> " + code.toString());
-        // the run may have changed since the file kept until now: only this answer can stand for it
-        RunFile.forget();
+        // Only an answer saying there is no file drops the one already kept: after any other failure it stays, and
+        // RunFile offers it only while the day's agenda is the one it was downloaded for.
+        if (code == 200 || code == 404) {
+            RunFile.forget();
+        }
         if (code == 200) {
-            RunFile.keep(date, data);
+            RunFile.keep(date, Today.updatedAt(date), data);
         }
         WatchUi.requestUpdate();
         sendNext();

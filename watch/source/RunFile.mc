@@ -7,7 +7,9 @@ import Toybox.System;
 // workouts, and native Run starts it through System.exitTo.
 //
 // Stored values:
-//   "rf"  {"d": date, "id": workout id}      the workout the run line of that date starts
+//   "rf"  {"d": date, "u": updated_at, "id": workout id}
+//                                            the workout the run line of that date starts, while the day's agenda
+//                                            still has the updated_at it was downloaded under
 //   "rfo" [{"d": date, "id": workout id}]    every workout downloaded and not yet removed
 //   "rfh" workout id                         the last one handed to Run
 // A workout is only ever found by its id among those the app owns, never by name: the watch cuts names.
@@ -43,7 +45,7 @@ module RunFile {
 
     // What the download answered with. Anything but a list holding a workout counts as no file: a missing
     // file can arrive as answer 200 with an empty list.
-    function keep(date as String, data) as Void {
+    function keep(date as String, updated, data) as Void {
         if (data == null || !(data has :next)) {
             return;
         }
@@ -56,7 +58,7 @@ module RunFile {
                 all.add({"d" => date, "id" => id});
                 Application.Storage.setValue("rfo", unique(all));
                 if (first) {
-                    Application.Storage.setValue("rf", {"d" => date, "id" => id});
+                    Application.Storage.setValue("rf", {"d" => date, "u" => updated, "id" => id});
                     first = false;
                 }
                 w = data.next();
@@ -71,11 +73,12 @@ module RunFile {
         Application.Storage.deleteValue("rf");
     }
 
-    // The workout the run line of `date` can start, or null: none downloaded, no run that day any more,
-    // or the workout is gone from the watch.
+    // The workout the run line of `date` can start, or null: none downloaded, no run that day any more, the
+    // agenda changed since the download, or the workout is gone from the watch.
     function workout(date as String) {
         var rf = Application.Storage.getValue("rf");
-        if (!(rf instanceof Dictionary) || !date.equals((rf as Dictionary)["d"]) || Today.run(Today.items(date)) == null) {
+        if (!(rf instanceof Dictionary) || !date.equals((rf as Dictionary)["d"]) || Today.run(Today.items(date)) == null
+                || !same((rf as Dictionary)["u"], Today.updatedAt(date))) {
             return null;
         }
         var mine = owned();
@@ -87,10 +90,15 @@ module RunFile {
         return null;
     }
 
-    // Asks the watch to open Run with that day's workout. False when there is nothing to hand over or the watch refuses.
-    function handOver(date as String) as Boolean {
+    function same(a, b) as Boolean {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    // Asks the watch to open Run with that day's workout, as long as the agenda is still the one `shown` (its
+    // updated_at) that the person read. False when it is not, there is nothing to hand over or the watch refuses.
+    function handOver(date as String, shown) as Boolean {
         var w = workout(date);
-        if (w == null) {
+        if (w == null || !same(shown, Today.updatedAt(date))) {
             return false;
         }
         try {

@@ -4,7 +4,7 @@ import Toybox.Lang;
 // Today's planned items, as served by GET /v1/today?date=<local date>, kept in a compact form
 // (a run with interval steps can be big) and shown on the home screen in French.
 //
-// Stored value "td": {"d": "YYYY-MM-DD", "v": plan version, "i": [item, ...]} with item
+// Stored value "td": {"d": "YYYY-MM-DD", "v": plan version, "u": the day's updated_at, "i": [item, ...]} with item
 //   strength {"k": "s", "s": session id, "n": session name}
 //   run      {"k": "r", "t": type, "d": minutes, "m": metres, "x": cap in metres, "h": [lo, hi] bpm, "z": zone,
 //             "o": note}
@@ -62,8 +62,14 @@ module Today {
         copy(t as Dictionary, "zone", c, "z");
     }
 
-    function save(date as String, planVersion as Number?, items as Array) as Void {
-        Application.Storage.setValue("td", {"d" => date, "v" => planVersion, "i" => compact(items)});
+    function save(date as String, planVersion as Number?, updated, items as Array) as Void {
+        Application.Storage.setValue("td", {"d" => date, "v" => planVersion, "u" => updated, "i" => compact(items)});
+    }
+
+    // When the server last changed that day's agenda, as it said in the answer kept for `date`.
+    function updatedAt(date as String) {
+        var td = Application.Storage.getValue("td");
+        return td instanceof Dictionary && date.equals((td as Dictionary)["d"]) ? (td as Dictionary)["u"] : null;
     }
 
     // Today's items, or null when the last answer is for another day (the watch was off for a while)

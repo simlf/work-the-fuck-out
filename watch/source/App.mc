@@ -94,7 +94,7 @@ function startRun(date as String) as Void {
         var v = new RunNoteView(date, run);
         WatchUi.pushView(v, new RunNoteDelegate(v), WatchUi.SLIDE_LEFT);
     } else {
-        RunFile.handOver(date);
+        RunFile.handOver(date, Today.updatedAt(date));
     }
 }
 

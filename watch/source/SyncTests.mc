@@ -455,7 +455,7 @@ function testAPlanWithUnsafeOrInconsistentIdsIsRefused(logger as Test.Logger) as
 function testTodaysItemsAreShownInFrench(logger as Test.Logger) as Boolean {
     setUpStore();
     var date = Fmt.localDate();
-    Today.save(date, 7, [
+    Today.save(date, 7, null, [
         {"kind" => "strength", "ref" => "next", "session" => "B", "name" => "Full Body B - x"},
         {"kind" => "run", "id" => "r", "type" => "z2", "duration_min" => 45, "max_distance_m" => 7000, "required" => true,
          "steps" => [{"huge" => "interval steps are not kept"}], "target" => {"hr_bpm" => [130, 145], "pace_s_per_km" => [370, 350]}},
@@ -485,12 +485,12 @@ function testTodaysItemsAreShownInFrench(logger as Test.Logger) as Boolean {
 function testTodaysSessionUnknownToTheWatchIsIgnored(logger as Test.Logger) as Boolean {
     setUpStore();
     var date = Fmt.localDate();
-    Today.save(date, 7, [{"kind" => "strength", "ref" => "Z9", "session" => "Z9", "name" => null}]);
+    Today.save(date, 7, null, [{"kind" => "strength", "ref" => "Z9", "session" => "Z9", "name" => null}]);
     Test.assert(Today.session(Today.items(date)) == null);
     Test.assertEqual(sessionToDo(), "A");                    // falls back to the rotation
-    Today.save(date, 7, []);
+    Today.save(date, 7, null, []);
     Test.assertEqual(sessionToDo(), "A");
-    Today.save(date, 7, [{"kind" => "strength", "ref" => "S1", "session" => "S1", "name" => "x"}]);
+    Today.save(date, 7, null, [{"kind" => "strength", "ref" => "S1", "session" => "S1", "name" => "x"}]);
     Test.assertEqual(sessionToDo(), "S1");
     return true;
 }

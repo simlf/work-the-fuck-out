@@ -584,6 +584,11 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((run["kind"], run["type"], run["duration_min"], run["max_distance_m"]), ("run", "z2", 45, 7000))
         self.assertEqual(run["target"]["hr_bpm"], [130, 145])
 
+        # then, the day holding a run, its workout file, which is not JSON
+        req = urllib.request.Request(f"{URL}/v1/today/run.fit?date={day}", headers={"Authorization": f"Bearer {WATCH_TOKEN}"})
+        with urllib.request.urlopen(req) as res:
+            self.assertEqual((res.status, res.headers["content-type"]), (200, "application/vnd.ant.fit"))
+
         # 4. POST /v1/workouts after a session: idempotent, so a lost answer can be retried
         now = int(time.time())
         record = {"id": plan["rotation"][0], "start": now - 7200, "dur": 3100, "plan_version": plan["version"],

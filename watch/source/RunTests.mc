@@ -3,7 +3,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Test;
 
-// The run hand-off to native Run (WOTF-76). PersistedContent objects cannot be made in a test: FakeShelf stands in
+// The run hand-off to native Run. PersistedContent objects cannot be made in a test: FakeShelf stands in
 // for the watch's workouts and System.exitTo, FakeList for the list a download or a listing answers with.
 
 (:testhelper)
@@ -105,8 +105,13 @@ function authorRun() as Dictionary {
 }
 
 (:testhelper)
-function todayAnswer(items as Array) as Array {
-    return [200, {"date" => Fmt.localDate(), "plan_version" => 7, "updated_at" => null, "items" => items}];
+function todayAnswer(updated as String?, items as Array) as Array {
+    return [200, {"date" => Fmt.localDate(), "plan_version" => 7, "updated_at" => updated, "items" => items}];
+}
+
+(:testhelper)
+function screen() as Graphics.Dc {
+    return (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
 }
 
 // The server with a run today, answering the file route with one workout the watch then owns.
@@ -145,7 +150,7 @@ function testSyncDownloadsTodaysRunFileAfterTheAgenda(logger as Test.Logger) as 
 function testADayWithoutARunAsksForNoFile(logger as Test.Logger) as Boolean {
     setUpStore();
     var net = serverWithPlan(7);
-    net.routes["GET /v1/today"] = todayAnswer([{"kind" => "cardio", "modality" => "swim", "duration_min" => 30}]);
+    net.routes["GET /v1/today"] = todayAnswer(null, [{"kind" => "cardio", "modality" => "swim", "duration_min" => 30}]);
     onlineWith(net);
     syncNow();
     net.pump();
@@ -154,11 +159,12 @@ function testADayWithoutARunAsksForNoFile(logger as Test.Logger) as Boolean {
     return true;
 }
 
-// Missing route or run (404), the empty list Garmin reports for a missing file, no data, a lost connection:
-// no run line to start, the sync still succeeds and the waiting session still goes up.
+// Missing route or run (404) and the empty list Garmin reports for a missing file drop the run's earlier file;
+// a failed request leaves it. Either way the sync succeeds and the waiting session still goes up.
 (:test)
-function testAnAnswerWithoutAFileLeavesTheRunLineAsItWas(logger as Test.Logger) as Boolean {
-    var answers = [[404, null], [200, new FakeList([])], [200, []], [200, null], [-104, null]];
+function testAnAnswerWithoutAFileDropsItAndAFailureKeepsIt(logger as Test.Logger) as Boolean {
+    var answers = [[404, null], [200, new FakeList([])], [200, []], [200, null], [-104, null], [500, null]];
+    var kept = [false, false, false, false, true, true];
     for (var i = 0; i < answers.size(); i++) {
         setUpStore();
         var shelf = new FakeShelf();
@@ -174,14 +180,71 @@ function testAnAnswerWithoutAFileLeavesTheRunLineAsItWas(logger as Test.Logger) 
         net.routes["GET /v1/today/run.fit"] = answers[i];
         syncNow();
         net.pump();
-        var date = Fmt.localDate();
-        Test.assert(RunFile.workout(date) == null);
-        Test.assert(!runFocused(date));
+        Test.assertEqual(RunFile.workout(Fmt.localDate()) != null, kept[i]);
         Test.assertEqual(Store.pending().size(), 0);
         Test.assertEqual(syncEngine().status, ST_OK);
         Test.assert(!syncEngine().running);
         offline();
     }
+    return true;
+}
+
+// The coach changes today's run after its file was downloaded, and the new file does not arrive: the earlier
+// workout must not start under the new line and note, nor from a note opened before the change.
+(:test)
+function testAChangedRunNeverStartsTheEarlierWorkout(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var shelf = new FakeShelf();
+    var net = serverWithRunFile(shelf, 41);
+    net.routes["GET /v1/today"] = todayAnswer("2026-12-29T06:00:00.000Z", [authorRun()]);
+    onlineWith(net);
+    syncNow();
+    net.pump();
+    var date = Fmt.localDate();
+    var open = new RunNoteView(date, Today.run(Today.items(date)) as Dictionary);
+    var dc = screen();
+    open.onUpdate(dc);
+    var longer = authorRun();
+    longer["duration_min"] = 40;
+    net.routes["GET /v1/today"] = todayAnswer("2026-12-29T09:00:00.000Z", [longer]);
+    net.routes["GET /v1/today/run.fit"] = [-104, null];
+    syncNow();
+    net.pump();
+    Test.assert(RunFile.workout(date) == null);
+    Test.assert(!runFocused(date));
+    for (var p = 0; p < open.pages; p++) {
+        open.select();
+    }
+    Test.assertEqual(shelf.launched.size(), 0);
+    // the new file arrives: offered again, but the note read before the change still hands nothing over
+    net.routes["GET /v1/today/run.fit"] = [200, new FakeList([shelf.add(42)])];
+    syncNow();
+    net.pump();
+    Test.assertEqual(RunFile.workout(date).getId(), 42);
+    open.select();
+    Test.assertEqual(shelf.launched.size(), 0);
+    var fresh = new RunNoteView(date, Today.run(Today.items(date)) as Dictionary);
+    fresh.onUpdate(dc);
+    for (var p = 0; p < fresh.pages; p++) {
+        fresh.select();
+    }
+    assertList(shelf.launched, ["intent 42"]);
+    offline();
+    return true;
+}
+
+// The longest run title the watch can build is wider than the round screen is at the top: it takes two lines.
+(:test)
+function testALongRunTitleIsWrappedOnTheNoteScreen(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var date = Fmt.localDate();
+    var run = authorRun();
+    run["type"] = "long";
+    run["duration_min"] = 60;
+    Today.save(date, 7, null, [run]);
+    var view = new RunNoteView(date, Today.run(Today.items(date)) as Dictionary);
+    view.onUpdate(screen());
+    assertList(view.headLines, ["Course sortie longue", "60 min", "FC 110-150  max 7 km"]);
     return true;
 }
 
@@ -215,9 +278,18 @@ function testStartStaysOnTheStrengthSessionUntilUpPicksTheRun(logger as Test.Log
     syncNow();
     net.pump();
     Test.assert(!runFocused(date));
-    Test.assertEqual(sessionToDo(), "B");
+    gView = null;
+    home.onSelect();                               // the strength session, as before the run had a file
+    Test.assert(gView != null);
+    Test.assertEqual((gView as WorkoutView).w.id, "B");
+    (gView as WorkoutView).w.finish(false);
+    Test.assertEqual(shelf.launched.size(), 0);
     Test.assert(home.onPreviousPage());
     Test.assert(runFocused(date));
+    gView = null;
+    home.onSelect();                               // this run has no note: handed over at once
+    assertList(shelf.launched, ["intent 41"]);
+    Test.assert(gView == null);
     Test.assert(home.onPreviousPage());
     Test.assert(!runFocused(date));
     offline();
@@ -229,7 +301,7 @@ function testStartIsOnTheRunLineOnADayWithOnlyARun(logger as Test.Logger) as Boo
     setUpStore();
     var shelf = new FakeShelf();
     var net = serverWithRunFile(shelf, 41);
-    net.routes["GET /v1/today"] = todayAnswer([authorRun()]);
+    net.routes["GET /v1/today"] = todayAnswer(null, [authorRun()]);
     onlineWith(net);
     syncNow();
     net.pump();
@@ -246,7 +318,7 @@ function testTheWholeNoteIsShownBeforeTheHandOver(logger as Test.Logger) as Bool
     var shelf = new FakeShelf();
     var net = serverWithRunFile(shelf, 41);
     shelf.add(12);                                 // an older workout of the app: not the one to start
-    net.routes["GET /v1/today"] = todayAnswer([authorRun()]);
+    net.routes["GET /v1/today"] = todayAnswer(null, [authorRun()]);
     onlineWith(net);
     syncNow();
     net.pump();
@@ -254,7 +326,7 @@ function testTheWholeNoteIsShownBeforeTheHandOver(logger as Test.Logger) as Bool
     var view = new RunNoteView(date, Today.run(Today.items(date)) as Dictionary);
     view.select();                                 // not drawn yet: nothing happens
     Test.assertEqual(shelf.launched.size(), 0);
-    var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
+    var dc = screen();
     var shown = "";
     view.onUpdate(dc);
     Test.assert(view.pages > 1);
@@ -282,18 +354,18 @@ function testPastDaysWorkoutsAreRemovedAndOnlyThose(logger as Test.Logger) as Bo
         shelf.add(id);
     }
     shelf.add(9);                                  // owned by the app, but never recorded as a day's file
-    RunFile.keep("2026-12-08", new FakeList([new FakeWorkout(shelf, 1)]));
-    RunFile.keep("2026-12-12", new FakeList([new FakeWorkout(shelf, 2)]));
-    RunFile.keep("2026-12-15", new FakeList([new FakeWorkout(shelf, 3)]));
-    Test.assert(RunFile.handOver("2026-12-15") == false);   // no agenda for that day any more
-    Today.save("2026-12-15", 7, [authorRun()]);
-    Test.assert(RunFile.handOver("2026-12-15"));
-    RunFile.keep("2026-12-19", new FakeList([new FakeWorkout(shelf, 4)]));
+    RunFile.keep("2026-12-08", null, new FakeList([new FakeWorkout(shelf, 1)]));
+    RunFile.keep("2026-12-12", null, new FakeList([new FakeWorkout(shelf, 2)]));
+    RunFile.keep("2026-12-15", null, new FakeList([new FakeWorkout(shelf, 3)]));
+    Test.assert(RunFile.handOver("2026-12-15", null) == false);   // no agenda for that day any more
+    Today.save("2026-12-15", 7, null, [authorRun()]);
+    Test.assert(RunFile.handOver("2026-12-15", null));
+    RunFile.keep("2026-12-19", null, new FakeList([new FakeWorkout(shelf, 4)]));
     RunFile.prune("2026-12-19");
     assertList(shelf.ids(), [3, 4, 9]);            // 3 was just handed to Run, 4 is today's
     // the next hand-over releases it
-    Today.save("2026-12-19", 7, [authorRun()]);
-    Test.assert(RunFile.handOver("2026-12-19"));
+    Today.save("2026-12-19", 7, null, [authorRun()]);
+    Test.assert(RunFile.handOver("2026-12-19", null));
     RunFile.prune("2026-12-20");
     assertList(shelf.ids(), [4, 9]);
     return true;
@@ -306,8 +378,8 @@ function testAWorkoutReusedByALaterDayIsNotRemovedAsPast(logger as Test.Logger) 
     var shelf = new FakeShelf();
     shelf.install();
     var w = shelf.add(24);
-    RunFile.keep("2026-12-08", new FakeList([w]));
-    RunFile.keep("2026-12-15", new FakeList([w]));
+    RunFile.keep("2026-12-08", null, new FakeList([w]));
+    RunFile.keep("2026-12-15", null, new FakeList([w]));
     RunFile.prune("2026-12-15");
     assertList(shelf.ids(), [24]);
     RunFile.prune("2026-12-16");

@@ -26,10 +26,11 @@ was, with its weights and history intact.
   of this.
 - **Today's run file**: the watch downloads the day's first run as a Garmin workout file
   (`RunFile.mc`, with the same headers as every request) and keeps it among its own workouts, where it also shows
-  in the watch's workout list. No answer to this request counts against the sync. A 404, an empty list (Garmin's
-  forum reports a missing file arriving as 200 with an empty list), an error or no connection leaves the run line
-  as it is without a file, and a file kept from earlier that day is no longer offered, since the run may have
-  changed. When the sync cannot reach `GET /v1/today` at all, the file already on the watch stays usable.
+  in the watch's workout list. No answer to this request counts against the sync. A 404 or an empty list (Garmin's
+  forum reports a missing file arriving as 200 with an empty list) drops the kept file and leaves the run line as
+  it is without one. Any other failure (no connection, a server error) keeps the file, which the run line offers
+  only while the day's `updated_at` from `GET /v1/today` is the one it was downloaded under: after the day's agenda
+  changes, the earlier workout is never started, and a note opened before the change hands nothing over.
   A workout is recognised by its id among the app's own workouts, never by name (the watch cuts names).
 - **Old run files**: each sync first removes the workouts the app downloaded for past days, except the last one
   handed to Run (removed after the next hand-over). Only workouts the app can list as its own are touched. In the
