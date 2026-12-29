@@ -4,6 +4,8 @@ import Toybox.Lang;
 
 // Test hook: values that take precedence over the settings (the settings themselves are never written).
 var gConfigOverride as Dictionary? = null;
+// Test hook: built-in values that stand in for labDefault / privateDefault (only read when the saved setting is empty).
+var gBuiltInOverride as Dictionary? = null;
 
 // Connect IQ app settings (resources/settings/settings.xml): where the server is and how to reach it.
 // Empty server URL or watch token = no synchronisation, the watch keeps running its built-in program.
@@ -27,7 +29,17 @@ module Config {
             }
         }
         var s = v instanceof String ? Fmt.trim(v as String) : "";
-        return s.length() > 0 ? s : labDefault(key);
+        return s.length() > 0 ? s : builtIn(key);
+    }
+
+    // The value used when the saved setting is empty: an app whose settings were saved empty by an earlier install
+    // still syncs with the built-in value of this build.
+    function builtIn(key as String) as String {
+        var b = gBuiltInOverride;
+        if (b != null && b.hasKey(key)) {
+            return b[key] as String;
+        }
+        return labDefault(key);
     }
 
     // Server URL without trailing slashes, so that paths can be appended.
@@ -64,7 +76,7 @@ module Config {
 // Real builds have no default: the settings are the only source.
 (:nolab)
 function labDefault(key as String) as String {
-    return "";
+    return privateDefault(key);
 }
 
 // `mise run lab` build only: points the simulator at `wrangler dev` (throwaway e2e token of backend/e2e.sh).
