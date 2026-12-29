@@ -42,6 +42,8 @@ The deployed API sits behind Cloudflare Access (service tokens). When `WTFO_CF_A
 `secrets/wtfo.enc.yaml`, the CLI sends them as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on every
 request (environment first, then the file). They are optional (not needed against a local Worker); giving only
 one of the two is an error, and neither is ever printed. A 401/403 that does not come from the API itself
-(the Access page, not JSON) is reported as "blocked before the API". `WTFO_SECRETS_FILE` points the CLI at
-another secrets file (tests use it).
+(the Access page, not JSON) is reported as "blocked before the API", and so is any redirect: without a service
+token, Access answers 302 to its login page. The CLI never follows a redirect, so its tokens only go to
+`WTFO_URL`; give the final address there, `https://` included. `WTFO_SECRETS_FILE` points the CLI at another
+secrets file (tests use it).
 

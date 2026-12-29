@@ -112,6 +112,36 @@ def config():
     return url.rstrip("/"), token, access
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Every redirect ends as an HTTPError. urllib would resend the bearer token and the Access pair to the new host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+NO_ACCESS_SENT = ("no Cloudflare Access service token sent: set WTFO_CF_ACCESS_CLIENT_ID and "
+                  "WTFO_CF_ACCESS_CLIENT_SECRET")
+
+
+def http_error_detail(err, access):
+    """What an HTTP error answer means, for the person reading stderr."""
+    body = err.read().decode(errors="replace")
+    if 300 <= err.code < 400:
+        # The API never redirects: this is Access sending the caller to its login page, or a wrong WTFO_URL.
+        # The query is left out, it only holds the login page's own state.
+        target = (err.headers.get("Location") or "an unnamed address").split("?")[0]
+        hint = "" if access else f"; {NO_ACCESS_SENT}"
+        return f"blocked before the API (redirected to {target}, not followed{hint})"
+    try:
+        return json.loads(body).get("error", body)
+    except (ValueError, AttributeError):
+        # not the API's own JSON error: probably the Cloudflare Access page in front of it
+        if err.code in (401, 403) and not access:
+            return f"blocked before the API ({NO_ACCESS_SENT})"
+        return body[:200]
+
+
 def request(method, path, payload=None):
     url, token, access = config()
     data = None if payload is None else json.dumps(payload).encode()
@@ -119,20 +149,10 @@ def request(method, path, payload=None):
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                                           "User-Agent": "wtfo-cli", **access})
     try:
-        with urllib.request.urlopen(req, timeout=30) as res:
+        with OPENER.open(req, timeout=30) as res:
             return json.loads(res.read() or b"null")
     except urllib.error.HTTPError as err:
-        detail = err.read().decode(errors="replace")
-        try:
-            detail = json.loads(detail).get("error", detail)
-        except (ValueError, AttributeError):
-            # not the API's own JSON error: probably the Cloudflare Access page in front of it
-            if err.code in (401, 403) and not access:
-                detail = ("blocked before the API (no Cloudflare Access service token sent: set "
-                          "WTFO_CF_ACCESS_CLIENT_ID and WTFO_CF_ACCESS_CLIENT_SECRET)")
-            else:
-                detail = detail[:200]
-        raise CliError(f"{method} {path}: HTTP {err.code}: {detail}")
+        raise CliError(f"{method} {path}: HTTP {err.code}: {http_error_detail(err, access)}")
     except urllib.error.URLError as err:
         raise CliError(f"cannot reach {url}: {err.reason}")
 
