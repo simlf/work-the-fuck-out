@@ -210,6 +210,25 @@ describe("loads", () => {
     expect(rows!.n).toBe(2);
   });
 
+  // Intent (the beta trial): after the beta empties its own memory, all loads come back. The cable app sends its
+  // older, unchanged loads at its start in between, to hand the access over again.
+  it("does not take an app's unchanged copy for a newer one than the other app's", async () => {
+    const BETA = { ...WATCH, "X-Wtfo-App": "beta" };
+    const changed = { ...COPY, x: { ...COPY.x, "A.tractions-lestees": { ...COPY.x["A.tractions-lestees"], w: 12.5 } } };
+    const cable = (await (await store(COPY)).json()) as { id: number };
+    await store(COPY, BETA);
+    const beta = (await (await store(changed, BETA)).json()) as { id: number };
+    // the same values in another key order, as a watch's dictionary may give them
+    const again = await store({ x: Object.fromEntries(Object.entries(COPY.x).reverse()), rot: COPY.rot });
+    expect(await again.json()).toEqual({ id: cable.id });
+    expect(await read()).toEqual({ id: beta.id, rot: 2, x: changed.x, next: null });
+    // a real change from the cable app is news, also when it returns to values the other app once had
+    await store({ ...COPY, rot: 0 });
+    const back = (await (await store(COPY)).json()) as { id: number };
+    expect(back.id).toBeGreaterThan(beta.id);
+    expect((await read()).id).toBe(back.id);
+  });
+
   it("pages a copy of every exercise of the program so each answer stays small", async () => {
     const x: Record<string, unknown> = {};
     for (const key of [sA, sB, sC].flatMap((s) => Object.keys(s.ex))) {

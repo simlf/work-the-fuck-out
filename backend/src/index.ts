@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { workoutFile, type RunItem } from "./fit";
-import { BadLoads, deriveLoads, page, parseLoads, type DoneSession, type Entry, type Loads } from "./loads";
+import { BadLoads, deriveLoads, page, parseLoads, sameLoads, type DoneSession, type Entry, type Loads } from "./loads";
 import { recap, type CompiledSession } from "./recap";
 import { runRecap, type Lap } from "./run-recap";
 
@@ -412,8 +412,14 @@ async function loadsFromSessions(db: D1Database): Promise<Loads> {
 
 app.post("/v1/loads", ANY, async (c) => {
   const loads = parseLoads(await body(c));
-  const row = await c.env.DB.prepare("INSERT INTO load_copies (received_at, body) VALUES (?, ?) RETURNING id")
-    .bind(nowIso(), JSON.stringify(loads))
+  const source = c.req.header("X-Wtfo-App") === "beta" ? "beta" : "";
+  // Each app sends its loads at every start: only a copy that differs from the last one it sent is news.
+  const last = await c.env.DB.prepare("SELECT id, body FROM load_copies WHERE source = ? ORDER BY id DESC LIMIT 1")
+    .bind(source)
+    .first<{ id: number; body: string }>();
+  if (last && sameLoads(loads, JSON.parse(last.body) as Loads)) return c.json({ id: last.id });
+  const row = await c.env.DB.prepare("INSERT INTO load_copies (received_at, body, source) VALUES (?, ?, ?) RETURNING id")
+    .bind(nowIso(), JSON.stringify(loads), source)
     .first<{ id: number }>();
   return c.json({ id: row!.id }, 201);
 });
