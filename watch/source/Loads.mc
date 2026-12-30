@@ -8,7 +8,8 @@ import Toybox.Lang;
 // Storage keys of this module:
 //   ls  "pending" = the app started empty and has not taken its loads back yet; "ok" otherwise
 //   lr  a rotation session was saved while pending: the watch's own rotation pointer is the newer one
-//   rk  exercise keys taken back from a copy: they stay in later copies even when the program lacks them
+//   rk  exercise keys that have been in a copy, sent or taken back: a plan or a build that drops an exercise
+//       leaves its loads in storage, and later copies must still carry them
 module Loads {
     // At app start, once per install: an empty storage is either a new install or a wiped one.
     function detect() as Void {
@@ -30,7 +31,7 @@ module Loads {
         return !copy.hasKey("rot") && (copy["x"] as Dictionary).size() == 0;
     }
 
-    // Every exercise that may hold a value: the installed and the built-in programs', and those taken back.
+    // Every exercise that may hold a value: the installed and the built-in programs', and those in rk.
     function keys() as Array<String> {
         var seen = {} as Dictionary;
         var ids = Program.ids();
@@ -57,6 +58,18 @@ module Loads {
         }
     }
 
+    function remember(list as Array) as Void {
+        var all = {} as Dictionary;
+        var known = Application.Storage.getValue("rk");
+        if (known instanceof Array) {
+            addAll(all, known as Array);
+        }
+        addAll(all, list);
+        if (all.size() > 0) {
+            Application.Storage.setValue("rk", all.keys() as Array<Application.PropertyValueType>);
+        }
+    }
+
     function snapshot() as Dictionary {
         var x = {} as Dictionary;
         var all = keys();
@@ -66,6 +79,7 @@ module Loads {
                 x[all[i]] = values;
             }
         }
+        remember(x.keys());
         var copy = {"x" => x} as Dictionary;
         var rot = Store.rotationPointer();
         if (rot != null) {
@@ -114,9 +128,7 @@ module Loads {
         for (var i = 0; i < keys.size(); i++) {
             Store.putValues(keys[i] as String, x[keys[i]] as Dictionary);
         }
-        if (keys.size() > 0) {
-            Application.Storage.setValue("rk", keys);
-        }
+        remember(keys);
         if (copy["rot"] != null && Application.Storage.getValue("lr") != true) {
             Store.setRotationPointer(copy["rot"] as Number);
         }

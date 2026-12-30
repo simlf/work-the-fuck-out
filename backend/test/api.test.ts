@@ -183,7 +183,7 @@ describe("workouts", () => {
   });
 });
 
-// The copy of the watch's working loads (WOTF-89, part loads-backup): the watch stores it and reads it back, and an
+// The copy of the watch's working loads: the watch stores it and reads it back, and an
 // emptied watch with no copy yet takes what the received sessions imply by the watch's own progression rule.
 describe("loads", () => {
   const read = async (query = "") => (await (await call(`/v1/loads${query}`, { headers: WATCH })).json()) as any;

@@ -179,6 +179,7 @@ module Program {
     function commit(ver as Number, idList as Array<String>, nameList as Array<String>, rot as Array<String>) as Void {
         var oldVer = version();
         var oldIds = ids();
+        Loads.snapshot();   // while the old plan still names its exercises, so that their loads stay in later copies
         Application.Storage.setValue("plan", {"v" => ver, "i" => idList, "n" => nameList, "r" => rot});
         Application.Storage.deleteValue("pg");
         if (oldVer != null && oldVer != ver) {

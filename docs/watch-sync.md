@@ -35,7 +35,8 @@ was, with its weights and history intact.
   its name or modality). With the run's workout file on the watch the run line can be started (below). The last
   line says how the sync went (`synchro ok - plan 3`, `hors ligne`,
   `acces refuse`, `reponse invalide`) and how many records are waiting. The run "coach" data field is not part
-  of this.
+  of this. When the column
+  does not fit, the sync line goes first (the BAS menu shows it too), then the heading.
 - **Today's run file**: the watch downloads the day's first run as a Garmin workout file
   (`RunFile.mc`, with the same headers as every request) and keeps it among its own workouts, where it also shows
   in the watch's workout list. No answer to this request counts against the sync. A 404 or an empty list (Garmin's

@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Test;
 
@@ -204,6 +205,59 @@ function testAnUnreadableCopyIsNotTaken(logger as Test.Logger) as Boolean {
     Test.assertEqual(Program.version(), 7);  // the rest of the sync still ran
     Test.assert(sentTo(net, "POST /v1/loads") == null);
     offline();
+    return true;
+}
+
+(:test)
+function testAnExerciseANewPlanDropsStaysInTheCopy(logger as Test.Logger) as Boolean {
+    setUpStore();
+    Loads.detect();
+    Loads.restore({"x" => {}});
+    var net = serverWithPlan(8);                     // the plan that drops the exercise, made of the built-in sessions
+    var old = servedSession("A", "Full Body A - Ancien");
+    var exercises = old["ex"] as Dictionary;
+    exercises["A.exercice-du-plan-7"] = {"inc" => 2.0};
+    Program.stage(7, "A", old);
+    Program.commit(7, ["A"], ["Full Body A - Ancien"], ["A"]);
+    Store.setWeight("A.exercice-du-plan-7", 14.0);   // saved, and never sent yet
+    onlineWith(net);
+    syncNow();
+    net.pump();
+    Test.assertEqual(Program.version(), 8);
+    var sent = (sentTo(net, "POST /v1/loads") as Dictionary)["x"] as Dictionary;
+    Test.assertEqual((sent["A.exercice-du-plan-7"] as Dictionary)["w"], 14.0);
+    offline();
+    return true;
+}
+
+// Intent: the line about the loads never pushes the home screen onto the START hint.
+(:test)
+function testTheHomeScreenGivesUpLinesRatherThanOverlapTheHint(logger as Test.Logger) as Boolean {
+    var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
+    var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+    // the longest cardio of the author's agendas (2027-01-23), then a short day
+    var days = [
+        [{"kind" => "cardio", "modality" => "class", "name" => "Cours collectif haute intensite (RPM, Hyrox...)",
+          "duration_min" => 45, "target" => {"zone" => 4}}],
+        []
+    ];
+    for (var d = 0; d < days.size(); d++) {
+        setUpStore();
+        Store.setWeight("A.squat", 82.5);
+        onlineWith(new FakeNet());
+        Today.save(Fmt.localDate(), 7, null, days[d]);
+        syncEngine().check = [56, 57];
+        syncEngine().status = ST_OFFLINE;
+        var rows = new StartView().rows(dc);
+        Test.assert(Fmt.fits(dc, rows, 30 + fh, dc.getHeight() - 30 - 2 * fh, 8));
+        var texts = "";
+        for (var i = 0; i < rows.size(); i++) {
+            texts += (rows[i] as Array)[2] + "|";
+        }
+        Test.assert(texts.find("Charges 56/57 differentes") != null);
+        Test.assertEqual(texts.find(syncLabel()) == null, d == 0);
+        offline();
+    }
     return true;
 }
 

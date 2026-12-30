@@ -160,6 +160,24 @@ class StartView extends WatchUi.View {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         var date = Fmt.localDate();
+        var ready = RunFile.workout(date) != null;
+        var onRun = runFocused(date);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+        Fmt.stack(dc, rows(dc), 30 + fh, dc.getHeight() - 30 - 2 * fh);
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        var hint = "START go\nBAS autre";
+        if (ready) {
+            hint = onRun ? "START course\nHAUT muscu" : "START go - BAS autre\nHAUT course";
+        }
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() - 22 - 2 * fh, Graphics.FONT_XTINY, hint, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // The column above the hint. When it does not fit, the sync line goes first (the BAS menu shows it too), then the
+    // heading.
+    function rows(dc as Graphics.Dc) as Array {
+        var date = Fmt.localDate();
         var items = Today.items(date);
         var ready = RunFile.workout(date) != null;
         var onRun = runFocused(date);
@@ -168,8 +186,6 @@ class StartView extends WatchUi.View {
         var name = Program.nameOf(id);
         var dash = name.find(" - ");
         var subtitle = dash == null ? name : name.substring(dash + 3, name.length());
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
         var rows = [
             [Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, planned != null ? "Aujourd'hui" : "Prochaine seance"],
@@ -199,14 +215,20 @@ class StartView extends WatchUi.View {
         var status = syncLabel();
         if (status.length() > 0) {
             rows.add([Graphics.FONT_XTINY, Graphics.COLOR_DK_GRAY, status]);
+            if (!fitsAboveHint(dc, rows)) {
+                rows = rows.slice(0, -1);
+            }
         }
-        Fmt.stack(dc, rows, 30 + fh, dc.getHeight() - 30 - 2 * fh);
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        var hint = "START go\nBAS autre";
-        if (ready) {
-            hint = onRun ? "START course\nHAUT muscu" : "START go - BAS autre\nHAUT course";
+        if (!fitsAboveHint(dc, rows)) {
+            rows = rows.slice(1, null);
         }
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() - 22 - 2 * fh, Graphics.FONT_XTINY, hint, Graphics.TEXT_JUSTIFY_CENTER);
+        return rows;
+    }
+
+    // 8 px of overrun still ends above the hint.
+    function fitsAboveHint(dc as Graphics.Dc, rows as Array) as Boolean {
+        var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+        return Fmt.fits(dc, rows, 30 + fh, dc.getHeight() - 30 - 2 * fh, 8);
     }
 }
 

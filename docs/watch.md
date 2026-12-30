@@ -79,7 +79,8 @@ Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not op
 
 Saved weights and history survive an update as long as the build is signed with the same key
 (`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
-app and drop them). A saved weight always wins over the program's start load, so a new `start` in
+app and drop them; with a server configured the loads then come back from its [copy](watch-sync.md), history and
+unsent sessions do not). A saved weight always wins over the program's start load, so a new `start` in
 the profile's `loads.json` only applies to exercises with no saved weight yet; to move a running exercise
 to a new load, change it on the watch.
 
@@ -95,7 +96,7 @@ The install therefore also looks for the app's files in `/GARMIN/Apps/DATA` and 
 enough to stop. It cannot see an app that has saved nothing yet.
 
 - To update the app, copy the key that signed it to `.keys/<profile>.der`: your backup, or the file of the checkout that installed it.
-- To replace the app and lose its weights and history: `WTFO_ACCEPT_NEW_KEY=1 mise run watch:install`. It still copies the saved data first.
+- To replace the app and lose its history and unsent sessions (without a server, its weights too): `WTFO_ACCEPT_NEW_KEY=1 mise run watch:install`. It still copies the saved data first.
 
 Nobody has tried what a watch does with the saved data of an app replaced under another key; the install takes it as lost.
 A key generated before this mark existed has none, and is taken for the right one.
@@ -109,6 +110,9 @@ none. A build with no values of its own keeps them in its storage; a build with 
 Neither the simulator nor a watch has run this hand-over yet: there is no beta package to open.
 
 ## The copy of the app's saved data
+
+This copy is of the whole store. The working loads also have a copy on the server, when one is configured, which an
+app that starts empty [takes back by itself](watch-sync.md); history and unsent sessions are only here.
 
 The watch keeps the app's weights, history and sessions still to upload in `/GARMIN/Apps/DATA`, in three files named after
 the app (`muscu.DAT`, `.IDX` and `.IMT` for the author profile). `mise run watch:install` copies them just before it
