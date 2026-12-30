@@ -20,7 +20,8 @@ was, with its weights and history intact.
 - **Copy of the loads** (`Loads.mc`): after each sync and each saved session the watch sends its working weights,
   last reps, last weights, hints and rotation pointer (`POST /v1/loads`), reads that copy back page by page
   (`GET /v1/loads?id=...&offset=...`) and compares every value: the home screen shows `Charges 57/57 ok`, or
-  `Charges 56/57 differentes` in red. The server keeps every copy. History and the upload queue are not part of it.
+  `Charges 56/57 differentes` in red. The server keeps every copy that differs from the last one the same app
+  sent. History and the upload queue are not part of it.
 - **An app that starts empty** (new install, or a wiped store) reads `GET /v1/loads` before anything else, takes
   the copy back and only then sends one of its own. Before the watch has ever sent a copy, the server derives one
   from the sessions it received, by the watch's progression rule: it holds what those sessions say, so a load

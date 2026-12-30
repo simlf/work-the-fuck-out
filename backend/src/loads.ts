@@ -45,6 +45,13 @@ export function parseLoads(b: Record<string, unknown>): Loads {
   return { rot: b.rot as number | undefined, x: x as Loads["x"] };
 }
 
+// The same values give the same text, whatever order the keys came in: the watch's dictionaries have none of their own.
+export function sameLoads(a: Loads, b: Loads): boolean {
+  const text = (v: unknown) =>
+    JSON.stringify(v, (_, o) => (isObject(o) ? Object.fromEntries(Object.entries(o).sort(([p], [q]) => (p < q ? -1 : 1))) : o));
+  return text(a) === text(b);
+}
+
 // What the progression rule needs to know of an exercise, from the compiled sessions of a plan.
 export type Entry = { sets?: number; lo?: number; hi?: number; hold?: number; inc?: number };
 
