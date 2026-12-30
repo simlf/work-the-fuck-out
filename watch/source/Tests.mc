@@ -407,10 +407,10 @@ function testSwapToBodyweightSkipsRamps(logger as Test.Logger) as Boolean {
     Test.assert(w.weightOf(bodyweight) == null);
     Test.assertEqual(w.steps[ramp]["sk"], 1);
     w.idx = intro + 1;   // the Bulgarian's ramp-up
-    var next = w.peek() as Dictionary;
+    Test.assert(w.advance());
+    var next = w.step();
     Test.assertEqual(next["t"], "s");   // the first Bulgarian set, not the skipped ramp-up
     Test.assertEqual(next["x"], "B.squat-bulgare");
-    Test.assert(w.advance());
     Test.assertEqual(w.idx, intro + 3);
 
     // Back to the planned exercise from before the ramp: it is there again.
@@ -739,14 +739,14 @@ function testRestGivesUpTheHintThenTheBlockEndLine(logger as Test.Logger) as Boo
     setUpStore();
     var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
     var w = new Workout("C");
-    var v = restBeforeBlock(w, "C2");
-    Test.assert(v.restFooterFits(dc, v.introAfterRest()));
+    var v = restBeforeBlock(w, "C1");
+    Test.assert(v.fitsAboveHint(dc, v.shownPreviewItems(dc, v.introAfterRest())));
 
     w.setWeight("C.leg-curl-assis", 80.0);
     w.setWeight("C.developpe-epaules-halteres-assis", 16.0);
     w.setWeight("C.mollets-assis", 30.0);
     v = restBeforeBlock(w, "C3");
-    Test.assert(!v.restFooterFits(dc, v.introAfterRest()));
+    Test.assert(!v.fitsAboveHint(dc, v.shownPreviewItems(dc, v.introAfterRest())));
     Test.assertEqual(row(v.shownPreviewItems(dc, v.introAfterRest()), 1), "Superset fini");
 
     v.swap("C.leg-curl-assis", "C.leg-curl-assis~leg-curl-allonge-machine");   // no saved load: "poids ?" and a longer name
@@ -905,25 +905,26 @@ function testSetsLeftCountDownWithinTheSuperset(logger as Test.Logger) as Boolea
     v.select();   // its reps logged: the session is over
     Test.assertEqual(v.mode, MODE_DONE);
 
-    // Passer le bloc during the rest before A3: A3's sets drop out of the count.
+    // Passer le bloc during the rest before A3: the count is A4's own, without A3's skipped sets.
     w = new Workout("A");
     v = restBeforeBlock(w, "A3");
     v.skipBlock();
     v.select();   // A4's intro
     Test.assertEqual(w.step()["x"], "A.face-pull");
-    Test.assertEqual(w.setsAfter(w.idx), 3);
+    Test.assertEqual(v.setsInBlock(w.idx), 4);
     return true;
 }
 
-// Standing rule: every rest shows its countdown. The new titles take the one line "Ensuite" had, and a list too
-// long for the "+/- 15 s" hint takes the hint's space (approved: the hint yields first): on every rest of the
-// author's sessions, with no weight saved and with heavy ones, nothing runs past the space the list is drawn in.
+// Standing rule: every rest shows its countdown, and at its full size (approved: a list too long gives up the
+// "+/- 15 s" hint first). On every rest of the author's sessions, with no weight saved and with heavy ones,
+// nothing runs past the space the list is drawn in.
 (:test)
 function testEveryRestStillFits(logger as Test.Logger) as Boolean {
     var dc = (Graphics.createBufferedBitmap({:width => 454, :height => 454}).get() as Graphics.BufferedBitmap).getDc();
     var fh = dc.getFontHeight(Graphics.FONT_XTINY);
     var ids = ["A", "B", "C", "S1", "S2"];
     var dropped = 0;
+    var shrunk = 0;
     for (var n = 0; n < ids.size() * 2; n++) {
         setUpStore();
         var w = new Workout(ids[n / 2]);
@@ -946,14 +947,22 @@ function testEveryRestStillFits(logger as Test.Logger) as Boolean {
             if (at < 0 && items.size() > 2) {
                 Test.assert(dc.getTextWidthInPixels(row(items, 2), Graphics.FONT_XTINY) <= dc.getWidth() * 3 / 4);
             }
-            if (!v.fitsAboveHint(dc, items)) {
+            var above = v.fitsAboveHint(dc, items);
+            if (!above) {
                 dropped += 1;
                 Test.assert(Fmt.fits(dc, items, 22 + fh, dc.getHeight() - 50, 10));
             }
+            // The countdown is drawn in the font the rest asks for, never a smaller one.
+            var drawn = Fmt.layout(dc, items, above ? 30 + fh : 22 + fh, dc.getHeight() - (above ? 50 + fh : 50));
+            var countdown = at >= 0 ? 0 : 1;
+            if ((drawn[0] as Array<Number>)[countdown] != (items[countdown] as Array)[0]) {
+                shrunk += 1;
+            }
         }
     }
-    // Names that take three lines with their load and reps: with no weight saved, the rests before the bench press
-    // of A1 and the seated press of C3 (6 give up the hint); with heavy loads, 15.
-    Test.assertEqual(dropped, 21);
+    // Two kinds of rest give up the hint: a name that takes three lines with its load and reps, and a block
+    // preview whose list would otherwise shrink the countdown.
+    Test.assertEqual(dropped, 28);
+    Test.assertEqual(shrunk, 0);
     return true;
 }

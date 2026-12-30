@@ -51,14 +51,15 @@ Before a warm-up set it reads `Montee 2/3, reste 6`. The counts leave out warm-u
 
 The rest after a block's last set shows the next block, under `Superset fini` or `Exercice fini` in green: its gear
 can be unloaded. Before the session's last block, `Dernier superset, reste 4` takes the place of the block's name.
-When that block has no warm-up, its first exercise's line carries the reps.
+When the next block has no warm-up, its first exercise's line carries the reps.
 
 A working set's own title is `A2a Derniere serie` in red on an exercise's last set, `Derniere serie de seance` on the
 session's last one, and otherwise its round in orange (`A2a Superset tour 2/3`).
 
 On any rest, when the list is too long for the screen (a swap, or a long name with its load such as `Developpe
 epaules halteres assis 32 kg/main x8-12`), the "+/- 15 s" hint is hidden so the list keeps its space; `Superset fini`
-gives way after it if the list still does not fit. The countdown always stays.
+gives way after it if the list still does not fit. The countdown always stays, and neither is kept at the price of
+a smaller countdown.
 
 ## Starting a planned run
 

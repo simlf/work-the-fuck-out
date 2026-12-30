@@ -373,7 +373,7 @@ class WorkoutView extends WatchUi.View {
     // last set or the session's last one. The owner asked for both, to give everything on it and to unload
     // the bar or free the machine after it, and not to meet "Seance terminee" by surprise.
     function setTitle(st as Dictionary) as Array {
-        var sessionLast = w.setsAfter(w.idx) == 0;
+        var sessionLast = w.inLastBlock(w.idx) && setsInBlock(w.idx) == 1;
         var b = st["b"] + (st.hasKey("j") ? st["j"] as String : "");
         var s = sessionLast ? "Derniere serie de seance"
             : isLastRound(st) ? b + " Derniere serie"
@@ -442,7 +442,7 @@ class WorkoutView extends WatchUi.View {
         return name + glue(load.equals("poids ?") ? target(e) + ", poids ?" : load + " " + target(e));
     }
 
-    // One-line summary of a step, used for "Ensuite": the load to put on, never a share of one. While the
+    // The next step on a rest, on one line: the load to put on, never a share of one, and what to do with it. While the
     // working weight is not set the watch cannot work a load out, so it says "poids ?" (the owner found
     // "50% de ta charge" on a rest of no use for loading the bar).
     function summary(st as Dictionary) as String {
@@ -722,19 +722,21 @@ class WorkoutView extends WatchUi.View {
     }
 
     function fitsUnderClock(dc as Graphics.Dc, items as Array) as Boolean {
-        return Fmt.fits(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50, 10);
+        return fitsAtFullSize(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50);
+    }
+
+    // A list that would only fit with a smaller countdown does not fit: the hint, then the block-end line, give
+    // way first. The 10 px slack is for the blank padding in font boxes, which touches no glyph.
+    function fitsAtFullSize(dc as Graphics.Dc, items as Array, top as Number, bottom as Number) as Boolean {
+        var l = Fmt.layout(dc, items, top, bottom);
+        return (l[3] as Number) <= bottom - top + 10 && (l[0] as Array<Number>)[0] == (items[0] as Array)[0];
     }
 
     // The "+/- 15 s" hint is dropped when a rest's list (a swap, or a long name with its load, can lengthen it)
-    // would not fit above it: the list takes its space and the countdown stays. The 10 px slack is for the blank
-    // padding in font boxes: a list a few px over the area does not touch the hint's glyphs.
+    // would not fit above it: the list takes its space and the countdown stays.
     function fitsAboveHint(dc as Graphics.Dc, items as Array) as Boolean {
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
-        return Fmt.fits(dc, items, 30 + fh, dc.getHeight() - 50 - fh, 10);
-    }
-
-    function restFooterFits(dc as Graphics.Dc, at as Number) as Boolean {
-        return fitsAboveHint(dc, restPreviewItems(at));
+        return fitsAtFullSize(dc, items, 30 + fh, dc.getHeight() - 50 - fh);
     }
 
     function drawRestList(dc as Graphics.Dc, items as Array) as Void {
