@@ -200,7 +200,7 @@ describe("loads", () => {
     },
   };
 
-  it("keeps every copy and answers with the latest one", async () => {
+  it("keeps each changed copy and answers with the latest one", async () => {
     const first = (await (await store(COPY)).json()) as { id: number };
     const second = (await (await store({ ...COPY, rot: 0 })).json()) as { id: number };
     expect(second.id).toBeGreaterThan(first.id);
