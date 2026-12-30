@@ -4,6 +4,8 @@
 #   signing_key.source = "sops":     decrypted from signing_key.sops_file (WTFO_KEY_SOPS_FILE overrides it) with sops.
 #                                    A missing file is an error: this profile's app id is already on a watch, and a
 #                                    key generated here would make the watch treat the build as another app.
+# `make-key.sh --state` prints `new` when the profile's key is still to be generated, or was generated and has signed no
+# install yet, and `kept` otherwise. `make-key.sh --installed` ends the `new` state; tools/install-watch.sh calls both.
 # `make-key.sh --test` makes the throwaway key .keys/test.der for unit-test builds, whatever the profile.
 # Back the key up and never regenerate it: a different key = a different app for the watch (data lost).
 set -e
@@ -21,10 +23,26 @@ if [ "$1" = "--test" ]; then
 fi
 NAME=$(python3 tools/wtfo_profile.py get name)
 KEY=.keys/$NAME.der
+SOURCE=$(python3 tools/wtfo_profile.py get signing_key.source)
+# Holds the fingerprint of the generated key, not just a flag: a backup copied over that key must not pass for the new one.
+NEW=$KEY.new
+fingerprint() { openssl dgst -sha256 -r < "$1" | cut -d' ' -f1; }
+case $1 in
+  --state)
+    if [ "$SOURCE" != generate ]; then echo kept
+    elif [ ! -f "$KEY" ]; then echo new
+    elif [ -f "$NEW" ] && [ "$(cat "$NEW")" = "$(fingerprint "$KEY")" ]; then echo new
+    else echo kept; fi
+    exit 0 ;;
+  --installed) rm -f "$NEW"; exit 0 ;;
+esac
 if [ -f "$KEY" ]; then echo "signing key: present ($KEY)"; exit 0; fi
-case $(python3 tools/wtfo_profile.py get signing_key.source) in
+case $SOURCE in
   generate)
-    generate "$KEY"
+    # The key takes its name last, so that an interrupted run never leaves one that passes for an installed key.
+    generate "$KEY.tmp"
+    fingerprint "$KEY.tmp" > "$NEW"
+    mv "$KEY.tmp" "$KEY"
     echo "signing key: created $KEY. Back it up." ;;
   sops)
     SRC=${WTFO_KEY_SOPS_FILE:-$(python3 tools/wtfo_profile.py get signing_key.sops_file)}

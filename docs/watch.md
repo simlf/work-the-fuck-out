@@ -73,7 +73,7 @@ mise run watch:install
 
 The app needs its server address and tokens. They come from `secrets/watch.env` (git-ignored, four lines: `WATCH_SERVER_URL`, `WATCH_TOKEN`, `WATCH_CF_ACCESS_ID`, `WATCH_CF_ACCESS_SECRET`) and go into a copy of `watch/` under `build/private-watch/`, into that copy's `source/PrivateDefaults.mc`; the tracked file keeps every value empty, so the public build never carries them. The app uses these built-in values whenever a saved setting is empty, so a watch whose settings were saved empty by an earlier install still syncs. `python3 tools/private_watch.py check` says which of the four is missing or empty, without printing a value. The install refuses before any other step when one is.
 
-It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, the app's saved data is missing or smaller than in the last copy (see [below](#the-copy-of-the-apps-saved-data)), or a signing key it would generate now meets an app of the same file name already on the watch (a new key would replace it with a different app). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), copies the app's saved data off the watch, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back, compares the saved data with the copy and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
+It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, the app's saved data is missing or smaller than in the last copy (see [below](#the-copy-of-the-apps-saved-data)), `WTFO_KEY` names another signing key file, or a new signing key meets this app already on the watch (see [below](#a-new-signing-key)). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), copies the app's saved data off the watch, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back, compares the saved data with the copy and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
 
 Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, run `python3 tools/watch_store.py save <app name in lowercase>` to copy the saved data, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<app name in lowercase>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
 
@@ -82,6 +82,23 @@ Saved weights and history survive an update as long as the build is signed with 
 app and drop them). A saved weight always wins over the program's start load, so a new `start` in
 the profile's `loads.json` only applies to exercises with no saved weight yet; to move a running exercise
 to a new load, change it on the watch.
+
+### A new signing key
+
+A profile with `"source": "generate"` gets a new key in every new checkout, from `mise run setup` or the first build. That
+key cannot be the one that signed the app already on the watch, so `watch:install` stops before the build when the watch
+holds the app and the key was never used for an install. `.keys/<profile>.der.new` marks such a key until its first
+install.
+
+A Forerunner 965 stops showing the app's `.prg` file once it has loaded the app (listings of 11, 12 and 30 December 2026).
+The install therefore also looks for the app's files in `/GARMIN/Apps/DATA` and `/GARMIN/Apps/SETTINGS`, and any one is
+enough to stop. It cannot see an app that has saved nothing yet.
+
+- To update the app, copy the key that signed it to `.keys/<profile>.der`: your backup, or the file of the checkout that installed it.
+- To replace the app and lose its weights and history: `WTFO_ACCEPT_NEW_KEY=1 mise run watch:install`. It still copies the saved data first.
+
+Nobody has tried what a watch does with the saved data of an app replaced under another key; the install takes it as lost.
+A key generated before this mark existed has none, and is taken for the right one.
 
 ## The copy of the app's saved data
 
