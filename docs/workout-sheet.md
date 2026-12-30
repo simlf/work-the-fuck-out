@@ -1,8 +1,3 @@
----
-name: workout-sheet
-description: Generate the printable workout sheet (build/sheet.html) from the active profile's program and hand the file to the person. Use when the person asks for their program, a workout page, a printout, or after the program or loads changed (plan push, edited program.json or loads.json, new profile).
----
-
 # Workout sheet
 
 `mise run sheet` renders the active profile (`WTFO_PROFILE`, default `starter`) into `build/sheet.html`: every session with warm-up, blocks, supersets, sets x reps, RIR, transition and rest times, ramp-up sets, alternatives and loads. The page opens in a browser and prints (A4, each session starts a new page).

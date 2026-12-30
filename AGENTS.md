@@ -15,6 +15,8 @@ Personal settings live in a profile under `profiles/` (`WTFO_PROFILE`, default `
 - `docs/watch-sync.md`: how the watch follows the server's plan.
 - `docs/run-your-own.md`: deploy the Worker.
 - `docs/site.md`: the public landing page under `site/`: its copy, what its build refuses, its screenshots, its hosting.
+- `docs/install-watch.md`: build the watch app and install it on a plugged-in watch over USB (`mise run watch:install`). Decrypting the author's signing key needs the person's consent, and the decrypted copy is deleted afterwards.
+- `docs/workout-sheet.md`: generate the printable workout sheet (`mise run sheet`) and hand it to the person.
 
 ## Mise tasks
 
@@ -29,11 +31,6 @@ Personal settings live in a profile under `profiles/` (`WTFO_PROFILE`, default `
 - `mise run build`, `watch:install`, `watch:check`: compile the watch app; install it over USB after copying its saved data; compare that data with the last copy.
 - `mise run lab-server`, `lab`, `demo`: local Worker and simulator builds.
 - `mise run deploy`: deploy the Worker.
-
-## Skills
-
-- `.claude/skills/install-watch/SKILL.md`: build the watch app and install it on a plugged-in watch over USB (`mise run watch:install`). Decrypting the author's signing key needs the person's consent, and the decrypted copy is deleted afterwards.
-- `.claude/skills/workout-sheet/SKILL.md`: generate the printable workout sheet (`mise run sheet`) and hand it to the person.
 
 ## Reading the API
 

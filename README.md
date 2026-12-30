@@ -1,6 +1,6 @@
 # work-the-fuck-out
 
-[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out/2fc144366266e2686af7f15265b1a6ae0709fecf)
+[![chainoftrust](https://chainoftrust.dev/badge/github/simlf/work-the-fuck-out.svg)](https://chainoftrust.dev/r/github/simlf/work-the-fuck-out)
 [![ci](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml/badge.svg)](https://github.com/simlf/work-the-fuck-out/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -76,7 +76,7 @@ mise run profile                 # show the active profile
 
 ## For agents
 
-Start with [AGENTS.md](AGENTS.md): it indexes the docs, the `mise` tasks and the skills.
+Start with [AGENTS.md](AGENTS.md): it indexes the docs and the `mise` tasks.
 
 ## License
 
