@@ -34,7 +34,7 @@ function assertNames(v as WorkoutView, expected as Array<String>) as Void {
     }
 }
 
-// "Map both Jumping jacks and the rope it replaces": the program changes separately, by sync.
+// Both names stay mapped: the starter profile still warms up with the rope.
 (:test)
 function testDrawingsByProgramName(logger as Test.Logger) as Boolean {
     Test.assertEqual((Drawings.of("Squat") as Array).size(), 3);

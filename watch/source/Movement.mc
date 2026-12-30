@@ -47,20 +47,14 @@ class Drawing {
     }
 }
 
-// An exercise name above its drawing, smaller when it would take more than two lines, so the drawing keeps its
-// room. Returns where it ends.
+// An exercise name above its drawing, in the smaller font when one line of the larger one cannot hold it, so
+// the drawing keeps its room. Returns where it ends.
 function drawName(dc as Graphics.Dc, name as String, top as Number, maxW as Number) as Number {
-    var font = Graphics.FONT_TINY;
+    var font = dc.getTextWidthInPixels(name, Graphics.FONT_TINY) <= maxW ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
     var text = Fmt.wrap(dc, name, font, maxW);
-    var height = dc.getTextDimensions(text, font)[1];
-    if (height > 2 * dc.getFontHeight(font)) {
-        font = Graphics.FONT_XTINY;
-        text = Fmt.wrap(dc, name, font, maxW);
-        height = dc.getTextDimensions(text, font)[1];
-    }
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     dc.drawText(dc.getWidth() / 2, top, font, text, Graphics.TEXT_JUSTIFY_CENTER);
-    return top + height;
+    return top + dc.getTextDimensions(text, font)[1];
 }
 
 // "Voir le mouvement": one exercise of the workout underneath, drawn with its load and reps in large type, and

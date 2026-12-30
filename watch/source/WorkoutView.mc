@@ -893,7 +893,7 @@ class WorkoutView extends WatchUi.View {
                         color as Graphics.ColorType, hint as String) as Void {
         var cx = dc.getWidth() / 2;
         var top = 22 + dc.getFontHeight(Graphics.FONT_XTINY);
-        var nameBottom = drawName(dc, st["n"] as String, top, dc.getWidth() * 3 / 4);
+        var nameBottom = drawName(dc, st["n"] as String, top, dc.getWidth() * 2 / 3);
 
         var footerTop = dc.getHeight() - 45 - dc.getFontHeight(Graphics.FONT_XTINY);
         var amountTop = footerTop - dc.getFontHeight(font);
