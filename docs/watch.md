@@ -100,6 +100,14 @@ enough to stop. It cannot see an app that has saved nothing yet.
 Nobody has tried what a watch does with the saved data of an app replaced under another key; the install takes it as lost.
 A key generated before this mark existed has none, and is taken for the right one.
 
+### Handing the server access to a private beta
+
+A profile that also builds a private Connect IQ Store beta names the beta's app id in `beta_app_id`
+(`settings.json`). The cable-installed app then has **Passer a la beta** in its session menu (BAS): the watch asks to
+open the beta and hands it the server URL and tokens on the watch itself, so the package sent to the Store holds
+none. A build with no values of its own keeps them in its storage; a build with built-in values ignores them.
+Neither the simulator nor a watch has run this hand-over yet: there is no beta package to open.
+
 ## The copy of the app's saved data
 
 The watch keeps the app's weights, history and sessions still to upload in `/GARMIN/Apps/DATA`, in three files named after

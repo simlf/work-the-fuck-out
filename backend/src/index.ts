@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { workoutFile, type RunItem } from "./fit";
+import { BadLoads, deriveLoads, page, parseLoads, type DoneSession, type Entry, type Loads } from "./loads";
 
 export interface Env {
   DB: D1Database;
@@ -24,7 +25,7 @@ app.use("*", async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof BadRequest) {
+  if (err instanceof BadRequest || err instanceof BadLoads) {
     return c.json({ error: err.message }, 400);
   }
   console.error(err);
@@ -35,7 +36,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // ---- auth ------------------------------------------------------------------
 // Two bearer tokens: the agent token can do everything, the watch token only
-// reads the plan and uploads workouts.
+// reads the plan and today's agenda, uploads what was done and keeps the copy of its loads.
 
 function timingSafeEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) {
@@ -216,7 +217,8 @@ function parseSets(v: unknown): SetIn[] {
   });
 }
 
-// Body = the history record the watch stores: {id: session, start, dur, sets}.
+// Body = the history record the watch stores: {id: session, start, dur, sets}, plus loads_pending: true for a
+// session done before the app had its loads back.
 app.post("/v1/workouts", ANY, async (c) => {
   const b = await body(c);
   if (typeof b.id !== "string" || b.id.length === 0) throw new BadRequest("id must be the session id");
@@ -224,6 +226,7 @@ app.post("/v1/workouts", ANY, async (c) => {
   const dur = int(b.dur, "dur");
   const sets = parseSets(b.sets);
   const planVersion = b.plan_version === undefined ? null : int(b.plan_version, "plan_version", 1);
+  if (b.loads_pending !== undefined && typeof b.loads_pending !== "boolean") throw new BadRequest("loads_pending must be a boolean");
 
   const existing = await c.env.DB.prepare("SELECT id FROM workouts WHERE session = ? AND started_at = ?")
     .bind(b.id, start)
@@ -232,9 +235,9 @@ app.post("/v1/workouts", ANY, async (c) => {
     return c.json({ id: existing.id, duplicate: true }, 200);
   }
   const row = await c.env.DB.prepare(
-    "INSERT INTO workouts (session, started_at, duration_s, plan_version, received_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
+    "INSERT INTO workouts (session, started_at, duration_s, plan_version, received_at, loads_pending) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(b.id, start, dur, planVersion, nowIso())
+    .bind(b.id, start, dur, planVersion, nowIso(), b.loads_pending === true ? 1 : 0)
     .first<{ id: number }>();
   const id = row!.id;
   if (sets.length > 0) {
@@ -341,6 +344,63 @@ async function exerciseNames(db: D1Database): Promise<Record<string, string>> {
 }
 
 app.get("/v1/exercises", AGENT, async (c) => c.json({ exercises: await exerciseSummary(c.env.DB) }));
+
+// ---- loads: the copy of the watch's working loads -----------------------------------------------
+
+// Every exercise a plan version knows, with what progression needs.
+async function planEntries(db: D1Database, version: number): Promise<Record<string, Entry>> {
+  const { results } = await db.prepare("SELECT body FROM plan_sessions WHERE version = ?").bind(version).all<{ body: string }>();
+  return Object.assign({}, ...results.map((r) => (JSON.parse(r.body) as { ex: Record<string, Entry> }).ex));
+}
+
+async function loadsFromSessions(db: D1Database): Promise<Loads> {
+  const { results: workouts } = await db
+    .prepare("SELECT id, session, plan_version FROM workouts WHERE loads_pending = 0 ORDER BY started_at, id")
+    .all<{ id: number; session: string; plan_version: number | null }>();
+  const { results: sets } = await db
+    .prepare(
+      `SELECT s.workout_id, s.exercise, s.reps, s.weight FROM sets s JOIN workouts w ON w.id = s.workout_id
+        WHERE w.loads_pending = 0 ORDER BY s.workout_id, s.idx`,
+    )
+    .all<SetRow>();
+  const setsOf = new Map<number, DoneSession["sets"]>();
+  for (const s of sets) {
+    if (!setsOf.has(s.workout_id)) setsOf.set(s.workout_id, []);
+    setsOf.get(s.workout_id)!.push({ k: s.exercise, r: s.reps, w: s.weight });
+  }
+  const plan = await latestPlan(db);
+  const entries = new Map<number, Record<string, Entry>>();
+  const sessions: DoneSession[] = [];
+  for (const w of workouts) {
+    // A session of the watch's built-in program names no version: the latest plan describes the same exercises.
+    const version = w.plan_version ?? plan?.version ?? 0;
+    if (!entries.has(version)) entries.set(version, await planEntries(db, version));
+    sessions.push({ session: w.session, entries: entries.get(version)!, sets: setsOf.get(w.id) ?? [] });
+  }
+  return deriveLoads(sessions, plan ? (JSON.parse(plan.rotation) as string[]) : ["A", "B", "C"]);
+}
+
+app.post("/v1/loads", ANY, async (c) => {
+  const loads = parseLoads(await body(c));
+  const row = await c.env.DB.prepare("INSERT INTO load_copies (received_at, body) VALUES (?, ?) RETURNING id")
+    .bind(nowIso(), JSON.stringify(loads))
+    .first<{ id: number }>();
+  return c.json({ id: row!.id }, 201);
+});
+
+// The latest copy, or the one `id` names, one page at a time (`offset` = the previous answer's `next`).
+// With no copy stored it is derived from the sessions received, and `id` is null.
+app.get("/v1/loads", ANY, async (c) => {
+  const offset = int(Number(c.req.query("offset") ?? 0), "offset");
+  const wanted = c.req.query("id");
+  const row =
+    wanted === undefined
+      ? await c.env.DB.prepare("SELECT id, body FROM load_copies ORDER BY id DESC LIMIT 1").first<{ id: number; body: string }>()
+      : await c.env.DB.prepare("SELECT id, body FROM load_copies WHERE id = ?").bind(int(Number(wanted), "id", 1)).first<{ id: number; body: string }>();
+  if (!row && wanted !== undefined) return c.json({ error: "unknown copy" }, 404);
+  const loads = row ? (JSON.parse(row.body) as Loads) : await loadsFromSessions(c.env.DB);
+  return c.json({ id: row?.id ?? null, ...page(loads, offset) });
+});
 
 // ---- health ---------------------------------------------------------------------
 

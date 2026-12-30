@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from build_program import compile_program
+from build_program import beta_id, compile_program
 
 ROOT = Path(__file__).resolve().parent.parent
 # The fixture is the author's profile, whatever profile is active.
@@ -325,6 +325,15 @@ class AlternativesTest(unittest.TestCase):
             compile_with([{"name": "Hack", "category_hint": "SQUAT", "inc": 5}, {"name": "Hack", "category_hint": "SQUAT", "inc": 5}])
         with self.assertRaisesRegex(ValueError, "needs reps_min and reps_max"):
             compile_with([{"name": "Dead bug", "category_hint": "CORE", "inc": 0, "reps_min": 10}], "Gainage lateral")
+
+
+class BetaHandoffTest(unittest.TestCase):
+    """Intent: the cable-installed app hands its server values to the private beta; the beta has nobody to hand them to."""
+
+    def test_only_the_app_that_is_not_the_beta_names_it(self):
+        settings = json.loads((AUTHOR / "settings.json").read_text())
+        self.assertEqual(beta_id(settings), settings["beta_app_id"])
+        self.assertEqual(beta_id({**settings, "app_id": settings["beta_app_id"]}), "")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,8 @@ class WorkoutApp extends Application.AppBase {
     }
 
     function onStart(state as Dictionary?) as Void {
+        Handoff.receive(state);
+        Loads.detect();
         syncNow();
         labProbe();
     }
@@ -50,6 +52,9 @@ class LabProbe {
     }
 
     function session() as Void {
+        if (Store.getLast("A.squat") != null) {
+            return;   // the store already holds that session, or the copy taken back does
+        }
         var w = new Workout("A");
         w.logged.add({"k" => "A.squat", "r" => 8, "rd" => 1, "w" => 80.0});
         w.logged.add({"k" => "A.squat", "r" => 7, "rd" => 2, "w" => 80.0});
@@ -65,7 +70,38 @@ function startWorkout(id as String) as Void {
     w.startRecording();
     var v = new WorkoutView(w);
     gView = v;
+    gInSession = true;
     WatchUi.pushView(v, new WorkoutDelegate(v), WatchUi.SLIDE_LEFT);
+}
+
+// Starts a session picked by the owner; while the loads are still to be taken back, asks first.
+function chooseSession(id as String) as Void {
+    if (Loads.pending() && Config.ready()) {
+        var menu = new WatchUi.Menu2({:title => "Charges absentes"});
+        menu.addItem(new WatchUi.MenuItem("Attendre", "recuperer d'abord", :wait, {}));
+        menu.addItem(new WatchUi.MenuItem("Demarrer", "charges de depart", :start, {}));
+        WatchUi.pushView(menu, new PendingLoadsDelegate(id), WatchUi.SLIDE_UP);
+        return;
+    }
+    startWorkout(id);
+}
+
+class PendingLoadsDelegate extends WatchUi.Menu2InputDelegate {
+    var id as String;
+
+    function initialize(sessionId as String) {
+        Menu2InputDelegate.initialize();
+        id = sessionId;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        if (item.getId() == :start) {
+            startWorkout(id);
+        } else {
+            syncNow();
+        }
+    }
 }
 
 // What START begins: today's strength session from the plan when the agenda has one, else the next in the rotation.
@@ -100,8 +136,26 @@ function startRun(date as String) as Void {
 
 // Home screen: the session to do, then today's runs and other cardio from the agenda, then the sync state.
 class StartView extends WatchUi.View {
+    var retry as Timer.Timer;
+
     function initialize() {
         View.initialize();
+        retry = new Timer.Timer();
+    }
+
+    // While the loads are missing, the home screen keeps asking for them.
+    function onShow() as Void {
+        retry.start(method(:onRetry), 20000, true);
+    }
+
+    function onHide() as Void {
+        retry.stop();
+    }
+
+    function onRetry() as Void {
+        if (Loads.pending()) {
+            syncNow();
+        }
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -138,6 +192,10 @@ class StartView extends WatchUi.View {
                 rows.add([Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, d[1]]);
             }
         }
+        var loads = loadsLine();
+        if (loads != null) {
+            rows.add([Graphics.FONT_XTINY, loads[0], loads[1]]);
+        }
         var status = syncLabel();
         if (status.length() > 0) {
             rows.add([Graphics.FONT_XTINY, Graphics.COLOR_DK_GRAY, status]);
@@ -162,7 +220,7 @@ class StartDelegate extends WatchUi.BehaviorDelegate {
         if (runFocused(date)) {
             startRun(date);
         } else {
-            startWorkout(sessionToDo());
+            chooseSession(sessionToDo());
         }
         return true;
     }
@@ -190,6 +248,9 @@ class StartDelegate extends WatchUi.BehaviorDelegate {
             menu.addItem(new WatchUi.MenuItem(ids[i], names[i], ids[i], {}));
         }
         menu.addItem(new WatchUi.MenuItem("Synchro", syncLabel(), "sync", {}));
+        if (ProgramIndex.BETA_APP_ID.length() > 0) {
+            menu.addItem(new WatchUi.MenuItem("Passer a la beta", "lui passer l'acces", "beta", {}));
+        }
         WatchUi.pushView(menu, new SessionMenuDelegate(), WatchUi.SLIDE_UP);
         return true;
     }
@@ -207,6 +268,10 @@ class SessionMenuDelegate extends WatchUi.Menu2InputDelegate {
             syncNow();
             return;
         }
-        startWorkout(id);
+        if (id.equals("beta")) {
+            Handoff.send();
+            return;
+        }
+        chooseSession(id);
     }
 }

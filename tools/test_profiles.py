@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from build_agenda import build_agenda
 from build_program import compile_program
@@ -160,6 +161,16 @@ class NewProfileTest(unittest.TestCase):
 
 
 class ProfileLoadingTest(unittest.TestCase):
+    def test_a_beta_app_id_the_watch_cannot_open_is_refused(self):
+        # Intent: the handoff opens the beta by this id, so a mistyped one fails at build time.
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "mine"
+            shutil.copytree(PROFILES / "author", src)
+            settings = json.loads((src / "settings.json").read_text())
+            (src / "settings.json").write_text(json.dumps({**settings, "beta_app_id": settings["beta_app_id"][:-1]}))
+            with mock.patch("wtfo_profile.PROFILES", Path(tmp)), self.assertRaisesRegex(ProfileError, "beta_app_id"):
+                Profile("mine")
+
     def test_unknown_profile_names_the_ones_that_exist(self):
         with self.assertRaisesRegex(ProfileError, "author"):
             Profile("nope")

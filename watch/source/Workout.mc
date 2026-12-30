@@ -17,6 +17,7 @@ class Workout {
     var startMs as Number;
     var startEpoch as Number;
     var planVersion as Number? = null;
+    var loadsPending as Boolean = false;   // started before the app had its loads back
     var session as ActivityRecording.Session? = null;
 
     function initialize(sessionId as String) {
@@ -39,6 +40,7 @@ class Workout {
         startMs = System.getTimer();
         startEpoch = Time.now().value();
         planVersion = stored != null ? Program.version() : null;
+        loadsPending = Loads.pending();
     }
 
     // An alternative's entry only lists what differs from the exercise it replaces.
@@ -333,8 +335,14 @@ class Workout {
         if (planVersion != null) {
             rec["plan_version"] = planVersion;
         }
+        if (loadsPending) {
+            rec["loads_pending"] = true;
+        }
         Store.appendHistory(rec);
         Store.advanceRotation(id);
+        if (loadsPending && Program.rotation().indexOf(id) >= 0) {
+            Application.Storage.setValue("lr", true);
+        }
         syncAfterSave();
     }
 

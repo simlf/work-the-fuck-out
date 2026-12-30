@@ -13,10 +13,22 @@ was, with its weights and history intact.
   rotation pointer and history are never touched. Without a plan, or offline, the built-in program runs.
 - **After a session is saved** the record is queued and uploaded at once (body = the history record, plus
   `plan_version` when a server plan was in force). Unsent records wait in the queue and go up at the next sync,
-  oldest first. The server ignores a repeat (same session, same start), so a lost answer just means a resend.
+  oldest first, then the copy of the loads follows. The server ignores a repeat (same session, same start), so a lost answer just means a resend.
   A record the server refuses for good (400/413/422) leaves the queue but stays in the watch's history;
   any other failure (offline, 401/403, 404, 429, 5xx) keeps it queued. Records saved before this version
   existed are all uploaded once, the first time sync is configured.
+- **Copy of the loads** (`Loads.mc`): after each sync and each saved session the watch sends its working weights,
+  last reps, last weights, hints and rotation pointer (`POST /v1/loads`), reads that copy back page by page
+  (`GET /v1/loads?id=...&offset=...`) and compares every value: the home screen shows `Charges 57/57 ok`, or
+  `Charges 56/57 differentes` in red. The server keeps every copy. History and the upload queue are not part of it.
+- **An app that starts empty** (new install, or a wiped store) reads `GET /v1/loads` before anything else, takes
+  the copy back and only then sends one of its own. Before the watch has ever sent a copy, the server derives one
+  from the sessions it received, by the watch's progression rule: it holds what those sessions say, so a load
+  set without a saved session is not in it. Until the loads are back the home screen shows `Charges a recuperer`
+  and asks again every 20 seconds. Starting a session then asks first (`Attendre` / `Demarrer`, on the program's
+  start loads); that session is uploaded with `loads_pending`, never replaces the copy and is left out of the
+  derived one. It does count in the rotation. Without a server configured there is nothing to wait for and no
+  warning.
 - **Home screen**: `Aujourd'hui` and the strength session planned for today (START begins it) when the
   agenda has one, else `Prochaine seance` as before; runs and other cardio planned today are listed below it,
   for example `Course Z2 45 min` / `FC 130-145  max 7 km` (heart-rate band and `max_distance_m` cap; cardio shows
@@ -48,7 +60,7 @@ was, with its weights and history intact.
   (`Program.mc`); the CLI end-to-end suite asserts the served sessions stay under 8000 bytes and within the chunk limits.
   A response too big for the watch (`reponse invalide`, code -402) keeps the built-in program.
 
-Tests: the watch suite (`mise run test:watch`, `SyncTests.mc` and `RunTests.mc`) runs the whole flow against a
+Tests: the watch suite (`mise run test:watch`, `SyncTests.mc`, `LoadsTests.mc` and `RunTests.mc`) runs the whole flow against a
 scripted server (plan install, offline, Access refused, half-downloaded plan, queue and retry, home items, the run
 file and its hand-over); the CLI end-to-end
 suite replays the same requests against a real Worker (`test_9_the_watch_sync_sequence`) and checks the
@@ -62,5 +74,5 @@ mise run lab          # build/muscu-lab.prg: settings default to that server (th
 then in the simulator turn **Use Device HTTPS Requirements** off (Settings menu; the lab server is plain http,
 the simulator otherwise answers every request with -1001) and load `build/muscu-lab.prg`
 (`monkeydo build/muscu-lab.prg fr965`). The lab build logs one `sync: ...` line per answer in the console, never a
-header or token, and saves one short session 8 seconds after start to watch the upload arrive
-(`wtfo workouts`). Real builds have no default URL or token and none of that code.
+header or token, and saves one short session 8 seconds after start, unless the store already holds one for that
+exercise, to watch the upload arrive (`wtfo workouts`). Real builds have no default URL or token and none of that code.

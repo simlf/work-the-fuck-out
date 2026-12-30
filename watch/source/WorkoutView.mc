@@ -302,6 +302,7 @@ class WorkoutView extends WatchUi.View {
 
     function finish(save as Boolean) as Void {
         ticker.stop();
+        gInSession = false;
         w.finish(save);
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
