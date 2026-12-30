@@ -29,6 +29,7 @@ class WorkoutView extends WatchUi.View {
     var legPause as Boolean = false;
     var legTwo as Boolean = false;
     var ticker as Timer.Timer;
+    var drawing as Drawing = new Drawing();   // of the warm-up step on screen
 
     function initialize(workout as Workout) {
         View.initialize();
@@ -61,6 +62,7 @@ class WorkoutView extends WatchUi.View {
     }
 
     function onTick() as Void {
+        drawing.frame += 1;
         if ((mode == MODE_REST || mode == MODE_TIMER) && remainingS() == 0) {
             buzz(true);
             if (mode == MODE_TIMER) {
@@ -307,6 +309,99 @@ class WorkoutView extends WatchUi.View {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
 
+    // ---- the movement page ---------------------------------------------
+
+    // The steps "Voir le mouvement" can show: the set on screen, or on a rest the coming one, and in a superset
+    // each of its exercises. Only exercises with a drawing; none where the screen already draws it or there is no set.
+    function movements() as Array<Number> {
+        var out = [] as Array<Number>;
+        var from = w.idx;
+        if (mode == MODE_REST) {
+            from = legPause ? w.idx : shownAfter(w.idx);
+        } else if (mode == MODE_TIMER) {
+            if (!(w.step()["t"] as String).equals("s")) {
+                return out;
+            }
+        } else if (mode != MODE_STEP || !((w.step()["t"] as String).equals("r") || (w.step()["t"] as String).equals("s"))) {
+            return out;
+        }
+        if (from >= w.steps.size()) {
+            return out;
+        }
+        var found = (w.steps[from]["t"] as String).equals("w") ? [from] : blockSets(from);
+        for (var i = 0; i < found.size(); i++) {
+            if (Drawings.of(stepName(found[i])) != null) {
+                out.add(found[i]);
+            }
+        }
+        return out;
+    }
+
+    // For the set at step `from`, or the block introduced there: one step per exercise of a superset, else only
+    // that exercise's. The step is its next set, or its last one when it has none left.
+    function blockSets(from as Number) as Array<Number> {
+        var block = w.steps[from]["b"] as String;
+        var superset = false;
+        var slots = [] as Array<String>;   // planned keys, in the block's order
+        var picked = {};
+        var next = {};
+        for (var i = 0; i < w.steps.size(); i++) {
+            var st = w.steps[i];
+            if (!(st["b"] as String).equals(block)) {
+                continue;
+            }
+            if (st.hasKey("ss") || st.hasKey("j")) {
+                superset = true;
+            }
+            var t = st["t"] as String;
+            if (st.hasKey("sk") || !(t.equals("r") || t.equals("s"))) {
+                continue;
+            }
+            var slot = w.originOf(st["x"] as String);
+            if (slots.indexOf(slot) < 0) {
+                slots.add(slot);
+            }
+            // A swap keeps the planned exercise's finished sets: the next set, or else the latest, is the current one.
+            if (!next.hasKey(slot)) {
+                picked[slot] = i;
+                if (i >= from) {
+                    next[slot] = true;
+                }
+            }
+        }
+        var out = [] as Array<Number>;
+        var own = w.steps[from].hasKey("x") ? w.originOf(w.steps[from]["x"] as String) : null;
+        for (var i = 0; i < slots.size(); i++) {
+            if (superset || own == null || slots[i].equals(own)) {
+                out.add(picked[slots[i]] as Number);
+            }
+        }
+        return out;
+    }
+
+    function stepName(i as Number) as String {
+        var st = w.steps[i];
+        return (st["t"] as String).equals("w") ? st["n"] as String : w.exOf(st)["n"] as String;
+    }
+
+    // What the step at `i` asks for, the load before the reps: "70 kg x6-10".
+    function loadLine(i as Number) as String {
+        var st = w.steps[i];
+        var t = st["t"] as String;
+        if (t.equals("w")) {
+            return warmupAmount(st);
+        }
+        if (t.equals("r")) {
+            return rampUnknown(st) ? "x" + st["r"] + ", poids ?" : rampLoad(st) + " x" + st["r"];
+        }
+        return loadAndTarget(st["x"] as String);
+    }
+
+    function warmupAmount(st as Dictionary) as String {
+        var amount = st.hasKey("d") ? Fmt.mmss(st["d"] as Number) : "x" + st["r"];
+        return st.hasKey("ps") ? amount + " /cote" : amount;
+    }
+
     // ---- drawing -------------------------------------------------------
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -433,13 +528,16 @@ class WorkoutView extends WatchUi.View {
 
     // Name, load and target of a working set of `key`, the load and target never split from each other.
     function setText(key as String) as String {
+        return ((w.ex[key] as Dictionary)["n"] as String) + " " + glue(loadAndTarget(key));
+    }
+
+    function loadAndTarget(key as String) as String {
         var e = w.ex[key] as Dictionary;
-        var name = (e["n"] as String) + " ";
         if (w.weightOf(key) == null) {
-            return name + glue(target(e));
+            return target(e);
         }
         var load = loadText(key);
-        return name + glue(load.equals("poids ?") ? target(e) + ", poids ?" : load + " " + target(e));
+        return load.equals("poids ?") ? target(e) + ", poids ?" : load + " " + target(e);
     }
 
     // The next step on a rest, on one line: the load to put on, never a share of one, and what to do with it. While the
@@ -565,9 +663,10 @@ class WorkoutView extends WatchUi.View {
         var grey = Graphics.COLOR_LT_GRAY;
 
         if (t.equals("w")) {
-            var amount = st.hasKey("d") ? Fmt.mmss(st["d"] as Number) : "x" + st["r"];
-            if (st.hasKey("ps")) {
-                amount += " /cote";
+            var amount = warmupAmount(st);
+            if (drawing.use(st["n"] as String)) {
+                drawWarmup(dc, st, amount, Graphics.FONT_MEDIUM, white, st.hasKey("d") ? "START chrono" : "START fait");
+                return;
             }
             body(dc, [
                 [Graphics.FONT_XTINY, orange, label(st)],
@@ -775,12 +874,40 @@ class WorkoutView extends WatchUi.View {
 
     function drawTimer(dc as Graphics.Dc, st as Dictionary) as Void {
         drawArc(dc, Graphics.COLOR_GREEN);
+        if ((st["t"] as String).equals("w") && drawing.use(st["n"] as String)) {
+            // A number font has no letters: the side goes in the hint line.
+            drawWarmup(dc, st, Fmt.mmss(remainingS()), Graphics.FONT_NUMBER_MILD, Graphics.COLOR_GREEN,
+                       st.hasKey("ps") ? "/cote - START stop" : "START stop");
+            return;
+        }
         var name = (st["t"] as String).equals("s") ? w.exOf(st)["n"] as String : st["n"] as String;
         body(dc, [
             [Graphics.FONT_SMALL, Graphics.COLOR_WHITE, name],
             [Graphics.FONT_NUMBER_HOT, Graphics.COLOR_GREEN, Fmt.mmss(remainingS())]
         ]);
         footer(dc, "START stop");
+    }
+
+    // A warm-up step or its timer with a drawing: the name, the drawing, the reps or time, then the round and hint.
+    function drawWarmup(dc as Graphics.Dc, st as Dictionary, amount as String, font as Graphics.FontType,
+                        color as Graphics.ColorType, hint as String) as Void {
+        var cx = dc.getWidth() / 2;
+        var top = 22 + dc.getFontHeight(Graphics.FONT_XTINY);
+        var name = Fmt.wrap(dc, st["n"] as String, Graphics.FONT_TINY, dc.getWidth() * 3 / 4);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, top, Graphics.FONT_TINY, name, Graphics.TEXT_JUSTIFY_CENTER);
+
+        var footerTop = dc.getHeight() - 45 - dc.getFontHeight(Graphics.FONT_XTINY);
+        var amountTop = footerTop - dc.getFontHeight(font);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, amountTop, font, amount, Graphics.TEXT_JUSTIFY_CENTER);
+
+        // "Echauffement 1/2" carries the round; "Echauffement specifique" has none.
+        var lbl = st["lbl"] as String;
+        var slash = lbl.find("/");
+        footer(dc, slash == null ? hint : lbl.substring(slash - 1, lbl.length()) + " - " + hint);
+
+        drawing.draw(dc, top + dc.getTextDimensions(name, Graphics.FONT_TINY)[1], amountTop);
     }
 
     function drawDone(dc as Graphics.Dc) as Void {
@@ -832,6 +959,9 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         if (view.swappable().size() > 0) {
             menu.addItem(new WatchUi.MenuItem("Changer d'exercice", "machine prise", :swap, {}));
         }
+        if (view.movements().size() > 0) {
+            menu.addItem(new WatchUi.MenuItem("Voir le mouvement", null, :movement, {}));
+        }
         if (view.mode != MODE_DONE) {
             menu.addItem(new WatchUi.MenuItem("Passer l'etape", null, :skipStep, {}));
             menu.addItem(new WatchUi.MenuItem("Passer le bloc", null, :skipBlock, {}));
@@ -855,6 +985,10 @@ class PauseMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         if (id == :swap) {
             pushSwapMenu(view, null, 1);   // stays under the swap menu; it pops this one too
+            return;
+        }
+        if (id == :movement) {
+            openMovement(view);
             return;
         }
         WatchUi.popView(WatchUi.SLIDE_DOWN);

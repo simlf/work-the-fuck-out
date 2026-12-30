@@ -21,6 +21,14 @@ age = "1.4.0"
 WTFO_PROFILE = "{{ get_env(name='WTFO_PROFILE', default='starter') }}"
 WRANGLER_SEND_METRICS = "false"
 
+[tasks.art]
+description = "Remake the exercise drawings (art/png) from the pinned source sets, after editing watch/drawings.json or art/own"
+run = [
+  "python3 -m venv build/art-venv",
+  "build/art-venv/bin/pip install --quiet pillow==11.3.0",
+  "build/art-venv/bin/python tools/make_art.py",
+]
+
 [tasks.build]
 description = "Compile the watch app to build/muscu.prg (Docker)"
 depends = ["program", "key"]

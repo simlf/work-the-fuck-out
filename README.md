@@ -80,4 +80,4 @@ Start with [AGENTS.md](AGENTS.md): it indexes the docs, the `mise` tasks and the
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except the exercise drawings in [art/](art/README.md), which are CC BY-SA 4.0.

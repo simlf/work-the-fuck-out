@@ -16,6 +16,18 @@ with **Passer le bloc**, or with **Passer l'etape** on the last set of the block
 progression. The planned exercise's weight, last reps, last weight and hint are left untouched whenever any of
 its sets went to an alternative; swapping back and finishing all its sets progresses it normally.
 
+## Exercise drawings
+
+A warm-up step and its timer show the exercise's drawing without any press, one pose a second, with the clock and
+heart rate, the name, the reps or countdown, `/cote`, the round (`1/2`) and the key hint.
+
+The set, warm-up set and rest screens do not change. There, BACK opens the pause menu and **Voir le mouvement**
+shows a page with the name, the drawing, and the load and reps (`70 kg x6-10`, in the small font when too wide).
+In a superset it asks which exercise. On a rest it shows the coming one, with the blue ring and `REPOS` and its
+countdown; when the rest ends the watch vibrates and the page closes. BACK returns. The entry is there only when
+an exercise has a drawing; an exercise without one looks as before. The table of drawings, their licence and how
+to add one are in [art/README.md](../art/README.md).
+
 ## Warm-up sets and last weights
 
 A warm-up (ramp-up) set shows its load and reps, what that load is a share of, and the weight used last time:
