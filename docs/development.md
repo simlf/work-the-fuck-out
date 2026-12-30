@@ -25,7 +25,7 @@ mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and de
 mise tasks        # every task with its description
 ```
 
-Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
 
 ```sh
 mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)

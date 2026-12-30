@@ -73,13 +73,45 @@ mise run watch:install
 
 The app needs its server address and tokens. They come from `secrets/watch.env` (git-ignored, four lines: `WATCH_SERVER_URL`, `WATCH_TOKEN`, `WATCH_CF_ACCESS_ID`, `WATCH_CF_ACCESS_SECRET`) and go into a copy of `watch/` under `build/private-watch/`, into that copy's `source/PrivateDefaults.mc`; the tracked file keeps every value empty, so the public build never carries them. The app uses these built-in values whenever a saved setting is empty, so a watch whose settings were saved empty by an earlier install still syncs. `python3 tools/private_watch.py check` says which of the four is missing or empty, without printing a value. The install refuses before any other step when one is.
 
-It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, or a signing key it would generate now meets an app of the same file name already on the watch (a new key would replace it with a different app). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
+It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, the app's saved data is missing or smaller than in the last copy (see [below](#the-copy-of-the-apps-saved-data)), or a signing key it would generate now meets an app of the same file name already on the watch (a new key would replace it with a different app). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), copies the app's saved data off the watch, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back, compares the saved data with the copy and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
 
-Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<app name in lowercase>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
+Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, run `python3 tools/watch_store.py save <app name in lowercase>` to copy the saved data, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<app name in lowercase>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
 
 Saved weights and history survive an update as long as the build is signed with the same key
 (`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
 app and drop them). A saved weight always wins over the program's start load, so a new `start` in
 the profile's `loads.json` only applies to exercises with no saved weight yet; to move a running exercise
 to a new load, change it on the watch.
+
+## The copy of the app's saved data
+
+The watch keeps the app's weights, history and sessions still to upload in `/GARMIN/Apps/DATA`, in three files named after
+the app (`muscu.DAT`, `.IDX` and `.IMT` for the author profile). `mise run watch:install` copies them just before it
+pushes the app, into a new dated folder under `~/.local/share/wtfo/watch-data/<app name in lowercase>/`. Set `WTFO_WATCH_DATA` to use another
+folder; one inside the checkout is refused, so the copies cannot be committed or deleted with it. No tool deletes old
+copies. When the copy fails, nothing is pushed.
+
+`.DAT` and `.IDX` are then compared with the copy, by size, and the command fails when one is missing or smaller:
+
+- right after the push;
+- at the next connection, because the watch loads a pushed app only once the cable is out. `mise run watch:check` does it at any time and writes nothing to the watch; the next `watch:install` does it before it builds, and stops there.
+
+In the simulator these two files kept their size when the app deleted half of its entries, so a smaller one points to a
+store that was started again. One started again and then used until it is larger than the copy is not noticed: run
+`watch:check` the first time the watch is plugged in after an install. `.IMT` lists the entries in use, shrinks in
+normal use, and is not compared.
+
+After a stop, `WTFO_ACCEPT_SMALLER_STORE=1 mise run watch:install` installs anyway: it copies what is left, and later
+checks compare with that new copy. The older copies stay.
+
+### Can a copy be put back?
+
+In the simulator, yes; on a watch, nobody has tried. With made-up sessions (30 December 2026, fr965, 9 sessions, 96
+entries), the store was emptied, its files were put back while the simulator was closed, and the app read all 9 sessions
+and their upload queue again. The files must come from a store that was closed: a copy of a newly created store, taken
+from a simulator that was killed, was thrown away at the next start.
+
+This does not prove it for a watch. The simulator writes the entries in clear, the watch encrypts them, and it is not
+known whether it accepts files written over USB. Until that is tried on a watch with a throwaway app and made-up data,
+use a copy to notice a loss, not to undo one, and do not write into `/GARMIN/Apps/DATA`.
 
