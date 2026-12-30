@@ -304,7 +304,7 @@ class SessionMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (id.equals("empty")) {
             var confirm = new WatchUi.Menu2({:title => "Vider ?"});
             confirm.addItem(new WatchUi.MenuItem("Annuler", null, :keep, {}));
-            confirm.addItem(new WatchUi.MenuItem("Vider", "charges et acces", :empty, {}));
+            confirm.addItem(new WatchUi.MenuItem("Vider", Beta.loss(), :empty, {}));
             WatchUi.pushView(confirm, new EmptyBetaDelegate(), WatchUi.SLIDE_UP);
             return;
         }

@@ -18,6 +18,12 @@ module Beta {
 
     // Erases this app's storage: loads, history, plan and the access handed over. The check is here, not only on the
     // menu entry: the cable-installed app's store holds history that exists nowhere else.
+    // What emptying costs, under the confirmation's "Vider".
+    function loss() as String {
+        var unsent = Store.pending().size();
+        return unsent > 0 ? unsent.toString() + " non envoyee(s)" : "efface sa memoire";
+    }
+
     function empty() as Void {
         if (version() > 0) {
             Application.Storage.clearValues();

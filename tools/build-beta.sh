@@ -7,12 +7,14 @@ set -e
 cd "$(dirname "$0")/.."
 VERSION=$1
 [ -n "$VERSION" ] || { echo "usage: tools/build-beta.sh <version>" >&2; exit 2; }
+# tools/ciq.sh signs with WTFO_KEY when it is set, and every version of a beta needs the profile's own key.
+[ -z "${WTFO_KEY:-}" ] || { echo "error: WTFO_KEY is set to $WTFO_KEY. Run: unset WTFO_KEY   (then run this again)" >&2; exit 1; }
 # Before the slow build: without the values the package cannot be checked.
 python3 tools/private_watch.py check
 NAME=$(python3 tools/wtfo_profile.py get name)
 SOURCE=$(python3 tools/wtfo_profile.py get signing_key.source)
 if [ "$SOURCE" = sops ] && [ ! -f ".keys/$NAME.der" ]; then
-  trap 'rm -f ".keys/$NAME.der"' EXIT
+  trap 'rm -f ".keys/$NAME.der" ".keys/$NAME.der.tmp"' EXIT
   trap 'exit 1' INT TERM HUP
 fi
 tools/make-key.sh

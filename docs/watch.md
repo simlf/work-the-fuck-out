@@ -149,12 +149,15 @@ kept, `tools/check_beta_package.py` unpacks it and searches every file for the f
 must therefore be present; a package that holds one is deleted.
 
 On the watch the beta differs in three ways: its home screen shows `beta <version>`, its menu has **Vider la beta**
-(erases its own storage, access included, then closes), and before it has any access it already shows
+(erases its own storage, then closes; an access handed over goes with it, one entered in Garmin Connect's settings
+stays, and the confirmation says how many sessions not yet sent would be lost), and before it has any access it already shows
 `Charges a recuperer`. Its storage starts empty: hand it the access with **Passer a la beta** in the cable-installed
 app, or enter it in the beta's settings in Garmin Connect, and it takes the loads back from the server.
 
 The beta and the cable-installed app keep their loads apart and send their copies to the same list, where the newest
-wins. After a session done in one, the other still holds the old loads and sends them at its next start.
+wins. The beta marks its copies, and the server ignores a copy equal to the last one the same app sent: the loads an app
+merely still holds do not replace the other's newer ones. A session done in an app with old loads does send a new copy,
+which then wins with those old loads for every other exercise.
 
 ## The copy of the app's saved data
 

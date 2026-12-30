@@ -70,6 +70,10 @@ module Config {
         var h = {"Authorization" => "Bearer " + get(WATCH_TOKEN), "Accept" => "application/json"} as Dictionary<String, String or Number>;
         if (post) {
             h["Content-Type"] = Communications.REQUEST_CONTENT_TYPE_JSON;
+            // The server keeps the beta's copies of the loads apart from the cable-installed app's.
+            if (Beta.version() > 0) {
+                h["X-Wtfo-App"] = "beta";
+            }
         }
         var id = get(ACCESS_ID);
         if (id.length() > 0) {

@@ -21,6 +21,25 @@ function testOnlyTheBetaCanEmptyItsMemory(logger as Test.Logger) as Boolean {
 }
 
 (:test)
+function testTheBetaMarksWhatItSends(logger as Test.Logger) as Boolean {
+    setUpStore();
+    Test.assert(!Config.headers(true).hasKey("X-Wtfo-App"));
+    gBetaOverride = 1;
+    Test.assertEqual(Config.headers(true)["X-Wtfo-App"] as String, "beta");
+    gBetaOverride = null;
+    return true;
+}
+
+(:test)
+function testEmptyingSaysHowManySessionsAreNotSentYet(logger as Test.Logger) as Boolean {
+    setUpStore();
+    Test.assertEqual(Beta.loss(), "efface sa memoire");
+    benchSession();
+    Test.assertEqual(Beta.loss(), "1 non envoyee(s)");
+    return true;
+}
+
+(:test)
 function testABetaWithNoAccessYetSaysItsLoadsAreStillToBeFetched(logger as Test.Logger) as Boolean {
     setUpStore();
     Loads.detect();
