@@ -35,7 +35,9 @@ function testEmptyingSaysHowManySessionsAreNotSentYet(logger as Test.Logger) as 
     setUpStore();
     Test.assertEqual(Beta.loss(), "efface sa memoire");
     benchSession();
-    Test.assertEqual(Beta.loss(), "1 non envoyee(s)");
+    Test.assertEqual(Beta.loss(), "1 seance perdue");
+    benchSession();
+    Test.assertEqual(Beta.loss(), "2 seances perdues");
     return true;
 }
 

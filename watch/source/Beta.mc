@@ -16,14 +16,17 @@ module Beta {
         return o != null ? o : ProgramIndex.BETA_VERSION;
     }
 
-    // Erases this app's storage: loads, history, plan and the access handed over. The check is here, not only on the
-    // menu entry: the cable-installed app's store holds history that exists nowhere else.
     // What emptying costs, under the confirmation's "Vider".
     function loss() as String {
         var unsent = Store.pending().size();
-        return unsent > 0 ? unsent.toString() + " non envoyee(s)" : "efface sa memoire";
+        if (unsent == 0) {
+            return "efface sa memoire";
+        }
+        return unsent == 1 ? "1 seance perdue" : unsent.toString() + " seances perdues";
     }
 
+    // Erases this app's storage: loads, history, plan and the access handed over. The check is here, not only on the
+    // menu entry: the cable-installed app's store holds history that exists nowhere else.
     function empty() as Void {
         if (version() > 0) {
             Application.Storage.clearValues();
