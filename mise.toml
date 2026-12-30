@@ -27,8 +27,12 @@ depends = ["program", "key"]
 run = "tools/ciq.sh watch/monkey.jungle build/muscu.prg -w"
 
 [tasks."watch:install"]
-description = "Build for the profile's watch and push it over USB to /GARMIN/Apps (quit Garmin Express and Connect, plug the watch in)"
+description = "Build for the profile's watch and push it over USB to /GARMIN/Apps, after copying the app's saved data to ~/.local/share/wtfo (quit Garmin Express and Connect, plug the watch in)"
 run = "tools/install-watch.sh"
+
+[tasks."watch:check"]
+description = "Compare the app's saved data on a plugged-in watch with the last copy watch:install kept; fails when it is missing or smaller"
+run = "tools/install-watch.sh --check"
 
 [tasks.demo]
 description = "Build build/muscu-demo.prg: autopilot walks through the screens in the simulator"
