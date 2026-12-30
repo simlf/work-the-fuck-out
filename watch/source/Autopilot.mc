@@ -34,7 +34,7 @@ class Autopilot {
         System.println("pilot " + n);
         var v = gView;
         if (n == 1) {
-            startWorkout("A");                 // 01 warm-up step (rope, timed)
+            startWorkout("A");                 // 01 warm-up step (timed)
             return;
         }
         if (v == null) {

@@ -145,7 +145,15 @@ class CompileProgramTest(unittest.TestCase):
         self.assertEqual(len(warm), 2 * 5 + 4)   # A: 3 specific drills + short foot
         self.assertEqual(warm[0]["lbl"], "Echauffement 1/2")
         self.assertEqual(warm[-1]["lbl"], "Echauffement specifique")
-        self.assertEqual(warm[0]["d"], 30)  # rope is timed
+
+    def test_jumping_jacks_open_both_warmup_rounds_of_a_b_and_c(self):
+        # The owner's ask: jumping jacks replace the rope (or shadow boxing), same place, same 30 s.
+        for sid in "ABC":
+            firsts = {}
+            for step in self.sessions[sid][0]["steps"]:
+                firsts.setdefault(step.get("lbl"), (step.get("n"), step.get("d")))
+            self.assertEqual(firsts["Echauffement 1/2"], ("Jumping jacks", 30), sid)
+            self.assertEqual(firsts["Echauffement 2/2"], ("Jumping jacks", 30), sid)
 
     def test_every_block_starts_with_an_intro(self):
         steps = self.sessions["A"][0]["steps"]
