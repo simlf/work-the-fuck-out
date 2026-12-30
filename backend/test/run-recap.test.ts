@@ -135,6 +135,19 @@ describe("run recap", () => {
     expect(got.description).not.toContain("Couru");
   });
 
+  it("tells no efforts from a steady run when each spans several auto-laps", async () => {
+    const work = { t: "work", dist_m: 2000, reps: 2, pace_s_per_km: [280, 290], rec: { dur_s: 180 } };
+    const steps = [{ t: "warm", dur_s: 600 }, work, { t: "cool", dur_s: 600 }];
+    await plan([{ kind: "run", type: "interval", duration_min: 48, max_distance_m: 7000, steps }]);
+    const { id } = await record({ distance_m: 8000, laps: Array.from({ length: 8 }, () => lap(360, 1000)) });
+    expect(await recapOf(id)).toEqual({
+      id,
+      date: DAY,
+      title: "Fractionné · 2 × 2 km",
+      description: text("Objectif : 2 × 2 km entre 4:40 et 4:50/km, récup 3 min"),
+    });
+  });
+
   it("tells each block of a session by distance, leaving out words that fit only one pace", async () => {
     await plan([
       {

@@ -97,9 +97,8 @@ session's `name` and `note` are private and never read into it, and nothing abou
   read in the order of the plan's steps, several laps at about the same pace (within 20 %) adding up to one step. The
   reading with the most efforts is kept, then the fastest. An effort counts from 90 % to 110 % of its planned duration
   or distance. With fewer efforts than planned, a single-block title says how many were run. No `Couru` line is written
-  when a lap left out of the efforts looks like one itself (90 % to 110 % of a block's length and not at least 10 %
-  slower than that block's efforts), as when the laps are read out of place or are the auto-laps of a run done without
-  the workout.
+  when what is read as a recovery reaches 90 % of its planned length without being at least 10 % slower than the
+  efforts it follows, as when the laps are read out of place or are the auto-laps of a run done without the workout.
 - **No effort found** (a run without steps, no laps, or laps that do not fit): the objective alone when the run is
   within a quarter of the planned duration or distance, otherwise nothing. Steps given partly by time and partly by
   distance, with neither `duration_min` nor `distance_m`, have no total: the run must then reach three quarters of
