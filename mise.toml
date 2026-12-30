@@ -71,7 +71,7 @@ run = [
 ]
 
 [tasks."test:program"]
-description = "Program compiler and profile tests (Python), on the author's profile"
+description = "Program compiler, profile and landing page tests (Python), on the author's profile"
 run = "python3 -m unittest discover -s tools"
 
 [tasks."test:backend"]
@@ -117,6 +117,10 @@ run = "python3 tools/build_program.py"
 [tasks.sheet]
 description = "Render the active profile's program as one printable page, build/sheet.html (current loads from `wtfo context` when WTFO_URL is set)"
 run = "python3 tools/build_sheet.py"
+
+[tasks.site]
+description = "Build the landing page into build/site/ and print what a first visit downloads (docs/site.md)"
+run = "python3 tools/build_site.py"
 
 [tasks.agenda]
 description = "Build a dated agenda from the profile's week_template.json: mise run agenda <Monday YYYY-MM-DD> <weeks>"

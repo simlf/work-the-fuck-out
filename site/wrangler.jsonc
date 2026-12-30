@@ -1,0 +1,13 @@
+// The landing page as a static-assets Worker: `mise run site` builds ../build/site, and
+// `wrangler deploy --config site/wrangler.jsonc` uploads it (.github/workflows/site.yml does both).
+// Whoever hosts the page creates the Worker under this name, without a workers.dev address or preview URLs,
+// so that its own domain is the only way in: name, workers_dev and preview_urls must match what they declare.
+{
+  "name": "wtfo-site",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../build/site"
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "name": "English",
+  "title": "work the fuck out: your gym session on your Garmin watch",
+  "description": "A Connect IQ app that runs your gym session on a Forerunner 965, a server that remembers what you did, an API an AI agent reads to adjust what comes next. Open source.",
+  "share_alt": "Work the fuck out, beside a Garmin watch screen showing a superset of weighted pull-ups.",
+  "skip": "Skip to content",
+  "nav": "Links",
+  "hero": {
+    "kicker": "Strength and running on a Garmin watch",
+    "lede": "Your gym session runs on your Garmin watch. Between sessions, an AI agent reads what you did and adjusts what comes next.",
+    "cta": "Open the repository on GitHub",
+    "honest": "What works, and what does not",
+    "note": "A personal project, open source (MIT). No store, no account: you install it yourself."
+  },
+  "watch": {
+    "label": "Watch screen, demo: ",
+    "note": "Demo replayed in the page, with invented loads. The real screens are right below.",
+    "help": "START moves on. UP and DOWN change the reps, the load or the rest.",
+    "pause": "Pause",
+    "play": "Play"
+  },
+  "shots": {
+    "code": "A1",
+    "label": "On the watch",
+    "title": "What you see between two sets",
+    "items": {
+      "warm-up": {
+        "caption": "Warm-up drills on a timer, with a drawing of the movement",
+        "alt": "Watch screen: Jumping jacks, a drawing of the movement over a 0:29 countdown inside a green ring, round 1/2."
+      },
+      "ramp-up": {
+        "caption": "Ramp-up sets worked out from today’s load",
+        "alt": "Watch screen: A1 Montee 1/3, Developpe couche halteres 10 kg/main x6, 50% de 22 kg/main."
+      },
+      "working-set": {
+        "caption": "Supersets: reps, load and reps in reserve",
+        "alt": "Watch screen: A1a Superset tour 1/3, Tractions lestees, 5-7 reps, +2.5 kg, RIR 2-3."
+      },
+      "reps": {
+        "caption": "Log the reps you did",
+        "alt": "Watch screen: Reps faites ? Tractions lestees, 7, cible 5-7 @ +2.5 kg, START ok."
+      },
+      "rest": {
+        "caption": "Rest timer, then what comes next",
+        "alt": "Watch screen: REPOS, 0:13 inside a blue ring, Superset, reste 5 series, then Developpe couche halteres 22 kg/main x6-8."
+      },
+      "swap": {
+        "caption": "Machine taken? Swap the exercise",
+        "alt": "Watch screen: Quel exercice ? menu listing Squat and Rowing buste supporte."
+      }
+    },
+    "note": "Taken in the Connect IQ simulator on a Forerunner 965, with invented loads. The app speaks French, without accents."
+  },
+  "loop": {
+    "code": "A2",
+    "label": "The loop",
+    "title": "The watch runs, the server remembers, the agent adjusts",
+    "items": [
+      {
+        "title": "The watch runs the session",
+        "text": "It plays the program end to end and applies double progression: every set at the top of the rep range, and the load goes up next session. Offline, it keeps its built-in program."
+      },
+      {
+        "title": "The server remembers what happened",
+        "text": "A Cloudflare Worker and its D1 database keep the plan, the dated agenda and what you really did. An out-of-range value is refused, never silently corrected: the watch performs exactly what was written."
+      },
+      {
+        "title": "The agent adjusts what comes next",
+        "text": "Any AI agent reads `GET /v1/context`, then writes the next days with `PUT /v1/agenda`. It advises between sessions. It is never in the path of a set."
+      }
+    ],
+    "note": "The `wtfo` command line uses the same API."
+  },
+  "week": {
+    "code": "A3",
+    "label": "A week",
+    "title": "Three sessions and one run. The rest is offered.",
+    "intro": "The starter profile sets a foundation: three full-body sessions in an A-B-C rotation and one easy run. Yoga, intervals and cycling are bonus: offered, never owed, never rescheduled.",
+    "foundation": "Foundation",
+    "bonus": "Bonus",
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "strength": "Full body",
+    "items": {
+      "easy-run": "Easy run",
+      "yoga-mobility": "Yoga or mobility",
+      "hiit-off-feet": "Intervals",
+      "long-ride": "Long easy ride"
+    },
+    "minutes": "{n} min",
+    "note": "A session aims for {session_min} to {session_max} minutes, with a hard cap at {session_cap}: the program says what to cut first. Its choices are argued in its notes, with the studies they cite and what could not be verified. [Read the starter program](repo:profiles/starter/program.json)."
+  },
+  "run": {
+    "code": "A4",
+    "label": "Running",
+    "title": "Today’s run starts on the wrist",
+    "intro": "One easy run a week is part of the foundation. It takes the same path as the strength work: the agent writes it, the watch starts it, the server reads it back.",
+    "items": [
+      {
+        "title": "Planned by the agent",
+        "text": "Seven kinds of run, from zone 2 to intervals. Duration or distance, steps, and a pace or heart-rate target."
+      },
+      {
+        "title": "Started on the wrist",
+        "text": "START on the run line opens Garmin’s own Run activity with today’s workout. The agent’s note shows first."
+      },
+      {
+        "title": "Read back afterwards",
+        "text": "Sent to the server by your agent or by `wtfo run add`, the run you did is matched to the planned one: done, skipped or extra."
+      },
+      {
+        "title": "Capped by you",
+        "text": "You set a maximum distance and its end date. The server refuses a planned run beyond it, and never trims it."
+      }
+    ],
+    "shot": {
+      "caption": "The agent’s note, shown before the run. Taken in the simulator, with an invented run.",
+      "alt": "Watch screen: Course fractionne 50 min, zone 4, max 10 km, then the note of the run: Echauffement 10 min. 5 x 4 min allure 10 km, recup 2 min. Retour au calme 10 min. START Course."
+    },
+    "recap_tag": "Invented example",
+    "recap_note": "After the run, the API answers a title and a description like these, in French like the app. Your agent posts them where you keep your runs, Strava for example. The API writes nothing about heart rate and sends nothing itself.",
+    "note": "Garmin’s Run activity records the run. wtfo prepares it before and reads it back after."
+  },
+  "honest": {
+    "code": "B1",
+    "label": "Honestly",
+    "title": "What works. What does not.",
+    "yes_title": "It works",
+    "no_title": "It does not work, or does not exist",
+    "yes": [
+      "On a Forerunner 965, the only watch tested.",
+      "A whole session with no network.",
+      "Swapping an exercise on the wrist when the machine is taken.",
+      "{drawings} exercise drawings, on warm-ups and on demand.",
+      "Saving as a Garmin Strength activity.",
+      "A planned run that opens in Garmin’s own Run activity."
+    ],
+    "no": [
+      "No install from the Connect IQ Store: you build the app and push it over USB, from a Mac.",
+      "Other Garmin watches: not tested.",
+      "The app exists in French only.",
+      "No web interface, no account, no multi-user.",
+      "Nobody hosts your server for you: you deploy your own Worker.",
+      "Not a nutrition tracker, not a medical device. No streaks, scores or rings."
+    ]
+  },
+  "art": {
+    "code": "B2",
+    "label": "The drawings",
+    "title": "{drawings} drawings, up to three poses each",
+    "intro": "On a warm-up, the watch shows the movement without a press, one pose a second. Elsewhere, the drawing is one press away in the pause menu.",
+    "stop": "Stop the animation",
+    "go": "Restart the animation",
+    "credits": "Drawings licensed under [CC BY-SA 4.0](cc). [Workout Guide](workout-guide), © 2026 Bryl Lim, partly adapted from [Everkinetic](everkinetic) (Greg Priday); [Open Exercise Art](open-exercise-art), Alex Mollard, AI-generated drawings reviewed by their author; three drawings made for this project. Changes: line art only, white on black, poses cropped together to fit 300 × 200 pixels, 16 greys. The eight drawings above come from Workout Guide. [Sources and details](repo:art/README.md)."
+  },
+  "install": {
+    "code": "C1",
+    "label": "At home",
+    "title": "Install it yourself",
+    "intro": "You need mise, Docker and, to build the watch app, the Garmin SDK Manager with your watch’s device files.",
+    "says": {
+      "setup": "tools, compile image, signing key",
+      "doctor": "what only you can do",
+      "sheet": "your program as a printable page, no watch needed",
+      "profile": "your profile: program, loads, week",
+      "install": "watch plugged in over USB, your server deployed"
+    },
+    "note": "Without a watch you can already try it: `mise run sheet` writes your program as a printable page and `mise run lab-server` starts a local server. The install on the watch refuses to start until the app knows your own server’s address and tokens.",
+    "more": [
+      "[Host your own server](repo:docs/run-your-own.md)",
+      "[Install on the watch](repo:docs/watch.md)",
+      "[The project’s vision](repo:VISION.md)"
+    ]
+  },
+  "footer": [
+    "Made by Simon Le Fourn. How it was built, on the engineering side: [the case study on simonlefourn.fr](case).",
+    "Code under the MIT license. Drawings under CC BY-SA 4.0. Roboto typeface, [SIL Open Font License 1.1](file:fonts/OFL.txt).",
+    "No tracker, no cookie, no third-party script.",
+    "Garmin, Forerunner and Connect IQ are trademarks of Garmin Ltd. or its subsidiaries. An independent project, not affiliated with Garmin.",
+    "This page’s colours are the watch’s: [orange](.c-o) for where you are, [green](.c-g) for the warm-up, [blue](.c-b) for the rest, [red](.c-r) for what does not pass."
+  ]
+}

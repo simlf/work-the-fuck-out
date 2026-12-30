@@ -1,0 +1,43 @@
+{
+  "_doc": [
+    "The recap example of the landing page's running section: an invented run, and the title and lines the API answers for it.",
+    "input is what backend/src/run-recap.ts reads; backend/test/site-recap.test.ts fails when its answer is no longer expect.",
+    "credit is the example's last line, {host} being the page's own address."
+  ],
+  "input": {
+    "type": "interval",
+    "duration_min": 50,
+    "words": "allure 10 km",
+    "steps": [
+      {"t": "warm", "dur_s": 600},
+      {"t": "work", "dur_s": 240, "reps": 5, "pace_s_per_km": [305, 315], "rec": {"dur_s": 120}},
+      {"t": "cool", "dur_s": 600}
+    ],
+    "done": {
+      "duration_s": 3000,
+      "distance_m": 8310,
+      "laps": [
+        {"duration_s": 600, "distance_m": 1600},
+        {"duration_s": 240, "distance_m": 772},
+        {"duration_s": 120, "distance_m": 260},
+        {"duration_s": 240, "distance_m": 772},
+        {"duration_s": 120, "distance_m": 260},
+        {"duration_s": 240, "distance_m": 772},
+        {"duration_s": 120, "distance_m": 260},
+        {"duration_s": 240, "distance_m": 772},
+        {"duration_s": 120, "distance_m": 260},
+        {"duration_s": 240, "distance_m": 772},
+        {"duration_s": 120, "distance_m": 260},
+        {"duration_s": 600, "distance_m": 1550}
+      ]
+    }
+  },
+  "expect": {
+    "title": "Fractionné · 5 × 4 min",
+    "lines": [
+      "Objectif : 5 × 4 min à allure 10 km (5:05 à 5:15/km), récup 2 min",
+      "Couru : 5 × 4 min à 5:11/km en moyenne"
+    ]
+  },
+  "credit": "Séance prévue avec WTFO : {host}"
+}
