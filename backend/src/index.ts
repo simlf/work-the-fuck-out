@@ -1257,7 +1257,8 @@ async function findRun(db: D1Database, r: RunIn): Promise<RunRow | null> {
 }
 
 // Idempotent: the same garmin_activity_id, or the same date + start_time + kind, is the same activity; the first
-// record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts are filled.
+// record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts and laps
+// are filled.
 app.post("/v1/runs", ANY, async (c) => {
   const r = parseRunIn(await body(c), c.get("role"));
   const db = c.env.DB;

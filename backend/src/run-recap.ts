@@ -68,30 +68,69 @@ function segments(steps: Step[]): (Extent & { block?: Step })[] {
 
 type Tally = { count: number; duration_s: number; distance_m: number };
 
-// Laps are read in the order of the plan's steps. A step may span several laps (auto-lap), so laps are added while
-// they bring the total closer to the planned length. An effort counts from 90 % of that length; past 110 % the lap
-// is something else, such as the cool-down reached early.
-function efforts(steps: Step[], laps: Lap[]): Map<Step, Tally> {
-  const out = new Map<Step, Tally>();
-  let next = 0;
-  for (const seg of segments(steps)) {
+const NONE: Tally = { count: 0, duration_s: 0, distance_m: 0 };
+const plus = (t: Tally, l: Lap): Tally => ({ count: t.count + 1, duration_s: t.duration_s + l.duration_s, distance_m: t.distance_m + l.distance_m });
+// Speeds compared as cross products, so that a lap without distance or duration needs no case of its own.
+const faster = (a: Lap, b: Lap, by: number) => a.distance_m * b.duration_s > b.distance_m * a.duration_s * by;
+
+// One reading of the laps, the lap `next` taken as the first effort. A step may span several laps (auto-lap), so laps
+// are added while they bring the total closer to the planned length and are run at about the same pace: a step cut
+// short must not take in the next one. An effort counts from 90 % of its length; past 110 % the lap is something else,
+// such as the cool-down reached early.
+function read(plan: ReturnType<typeof segments>, laps: Lap[], next: number) {
+  const byBlock = new Map<Step, Tally>();
+  let all = NONE;
+  // Recoveries between counted efforts; `since` holds those not yet followed by one.
+  let between = NONE, since = NONE, long = false, longSince = false;
+  const rest = laps.slice(0, next);
+  for (const seg of plan) {
     if (next >= laps.length) break;
     const want = (seg.dist_m ?? seg.dur_s)!;
     const size = (l: Lap) => (seg.dist_m === undefined ? l.duration_s : l.distance_m);
-    let { duration_s, distance_m } = laps[next];
-    let got = size(laps[next++]);
+    let step = laps[next++];
+    const own = [step];
     while (next < laps.length) {
-      const more = got + size(laps[next]);
-      if (more * 10 > want * 11 || Math.abs(more - want) >= Math.abs(got - want)) break;
-      got = more;
-      duration_s += laps[next].duration_s;
-      distance_m += laps[next++].distance_m;
+      const lap = laps[next];
+      const more = size(step) + size(lap);
+      if (more * 10 > want * 11 || Math.abs(more - want) >= Math.abs(size(step) - want)) break;
+      if (faster(step, lap, 1.2) || faster(lap, step, 1.2)) break;
+      step = { duration_s: step.duration_s + lap.duration_s, distance_m: step.distance_m + lap.distance_m };
+      own.push(laps[next++]);
     }
-    if (!seg.block || got * 10 < want * 9 || got * 10 > want * 11) continue;
-    const t = out.get(seg.block) ?? { count: 0, duration_s: 0, distance_m: 0 };
-    out.set(seg.block, { count: t.count + 1, duration_s: t.duration_s + duration_s, distance_m: t.distance_m + distance_m });
+    if (seg.block && size(step) * 10 >= want * 9 && size(step) * 10 <= want * 11) {
+      byBlock.set(seg.block, plus(byBlock.get(seg.block) ?? NONE, step));
+      if (all.count > 0) {
+        between = { count: between.count + since.count, duration_s: between.duration_s + since.duration_s, distance_m: between.distance_m + since.distance_m };
+        long ||= longSince;
+      }
+      all = plus(all, step);
+      since = NONE;
+      longSince = false;
+    } else {
+      rest.push(...own);
+      if (!seg.block) {
+        since = plus(since, step);
+        longSince ||= size(step) * 10 > want * 11;
+      }
+    }
   }
-  return out;
+  rest.push(...laps.slice(next));
+  return { byBlock, all, between, long, rest };
+}
+
+// The efforts found in the laps. Where they start is not told by the plan (a warm-up may be cut short), so each lap is
+// tried as the first effort: the reading with the most efforts wins, then the fastest. It is believed only when no
+// recovery between its efforts outlasted the plan and the efforts are clearly faster than those recoveries (than the
+// other laps, when there is none): otherwise the laps are not the planned session, such as auto-laps of a steady run.
+function efforts(steps: Step[], laps: Lap[]): Map<Step, Tally> {
+  const all = segments(steps);
+  const plan = all.slice(all.findIndex((s) => s.block));
+  const best = laps
+    .map((_, start) => read(plan, laps, start))
+    .reduce((a, b) => (b.all.count > a.all.count || (b.all.count === a.all.count && faster(b.all, a.all, 1)) ? b : a));
+  const others = best.between.count > 0 ? best.between : best.rest.reduce(plus, NONE);
+  const holds = !best.long && (others.count === 0 || faster(best.all, others, 1.1));
+  return holds ? best.byBlock : new Map();
 }
 
 const repeated = (s: Step, count: number) => ((s.reps ?? 1) > 1 ? `${count} × ${extent(s)}` : extent(s));

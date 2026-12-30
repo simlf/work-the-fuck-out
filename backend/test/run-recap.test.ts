@@ -90,6 +90,35 @@ describe("run recap", () => {
     expect(await recapOf(id)).toMatchObject({ description: expect.stringContaining("\nCouru : 5 × 3 min à 4:45/km en moyenne\n") });
   });
 
+  it.each([600, 480])("finds the efforts after a warm-up cut to %i s, recoveries being as long as efforts", async (warm) => {
+    const [first, work, last] = INTERVALS.steps;
+    await plan([{ ...INTERVALS, steps: [first, { ...work, dur_s: 120, rec: { dur_s: 120 } }, last] }]);
+    const laps = [lap(warm, 1500), ...Array.from({ length: 6 }, () => [lap(120, 421), lap(120, 250)]).flat(), COOL];
+    const { id } = await record({ laps });
+    expect(await recapOf(id)).toMatchObject({
+      title: "Fractionné · 6 × 2 min",
+      description: expect.stringContaining("\nCouru : 6 × 2 min à 4:45/km en moyenne\n"),
+    });
+  });
+
+  it("does not let a recovery cut short take in the next effort", async () => {
+    const [first, work, last] = INTERVALS.steps;
+    await plan([{ ...INTERVALS, steps: [first, { ...work, dur_s: 120, rec: { dur_s: 180 } }, last] }]);
+    const effort = lap(120, 421);
+    const { id } = await record({ laps: [WARM, effort, lap(60, 125), ...Array.from({ length: 5 }, () => [effort, lap(180, 375)]).flat(), COOL] });
+    expect(await recapOf(id)).toMatchObject({ description: expect.stringContaining("\nCouru : 6 × 2 min à 4:45/km en moyenne\n") });
+  });
+
+  it.each([400, 1000])("reads no efforts in the auto-laps of a steady run, with %i m recoveries planned", async (rec) => {
+    const work = { t: "work", dist_m: 1000, reps: 5, pace_s_per_km: [280, 290], rec: { dist_m: rec } };
+    await plan([{ kind: "run", type: "interval", duration_min: 44, max_distance_m: 7000, steps: [work] }]);
+    // Run without the workout: one lap per kilometre, all at about the same pace.
+    const { id } = await record({ duration_s: 2700, laps: [388, 392, 385, 390, 383, 391, 387].map((s) => lap(s, 1000)) });
+    const got = await recapOf(id);
+    expect(got.title).toBe("Fractionné · 5 × 1 km");
+    expect(got.description).not.toContain("Couru");
+  });
+
   it("tells each block of a session by distance, leaving out words that fit only one pace", async () => {
     await plan([
       {

@@ -93,9 +93,13 @@ session's `name` and `note` are private and never read into it, and nothing abou
 - **The `recap` words** (see [agenda-and-limits.md](agenda-and-limits.md)) name the target pace. With blocks at
   different paces they are left out, since nothing says which pace they name.
 - **Couru:** the number of efforts found in `laps` and their average pace (total distance over total time), per
-  block. Laps are read in the order of the plan's steps, several laps adding up to one step. An effort counts from
-  90 % to 110 % of its planned duration or distance. With fewer efforts than planned, a single-block title says how
-  many were run.
+  block. Each lap is tried as the first effort, so the warm-up need not have run its length; from there the laps are
+  read in the order of the plan's steps, several laps at about the same pace (within 20 %) adding up to one step. The
+  reading with the most efforts is kept, then the fastest. An effort counts from 90 % to 110 % of its planned duration
+  or distance. With fewer efforts than planned, a single-block title says how many were run. No `Couru` line is written
+  when a recovery between two efforts outlasted its planned length by more than 10 %, or when the efforts are not at
+  least 10 % faster than those recoveries (than the other laps, when no recovery lies between them), as with the
+  auto-laps of a run done without the workout.
 - **No effort found** (a run without steps, no laps, or laps that do not fit): the objective alone when the run is
   within a quarter of the planned duration or distance, otherwise nothing. Steps given partly by time and partly by
   distance, with neither `duration_min` nor `distance_m`, have no total: the run must then reach three quarters of
