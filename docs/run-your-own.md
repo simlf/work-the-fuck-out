@@ -1,6 +1,6 @@
 # Run your own
 
-The author's own setup is the `author` profile, published as an example; the `starter` profile is the same program without their numbers. To run it for yourself:
+The author's own setup is the `author` profile, published as an example; the `starter` profile is the same program without their numbers, and its warm-up still opens with the rope (or shadow boxing) instead of jumping jacks. To run it for yourself:
 
 1. **Profile.** `mise run profile:new mine`, then set `WTFO_PROFILE = "mine"` in `mise.local.toml`. The copy has its own app id, and `mise run build` generates its signing key into `.keys/mine.der`. Back it up: a new key makes the watch treat the app as a different one and drop what it saved: history and unsent sessions are lost, and the loads come back only from the server's [copy](watch-sync.md).
 2. **Worker.** In `backend/`, run `wrangler d1 create wtfo`, put the returned id in `wrangler.jsonc`, apply the migrations (`wrangler d1 migrations apply wtfo --remote`), set the secrets (`wrangler secret put AGENT_TOKEN`, `wrangler secret put WATCH_TOKEN`) and run `mise run deploy`, which passes the profile's `timezone` to the Worker as its `TIMEZONE` variable.

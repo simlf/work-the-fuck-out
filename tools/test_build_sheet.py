@@ -88,7 +88,7 @@ class SheetTest(unittest.TestCase):
     def test_general_warmup_shows_reps_durations_and_label(self):
         html = page()
         self.assertIn("Echauffement general (2 tours)", html)
-        self.assertIn("Corde a sauter (ou shadow boxing) · 30 s", html)
+        self.assertIn(f"{PROGRAM['warmup']['general']['steps'][0]['name']} · 30 s", html)
         self.assertIn("World&#x27;s greatest stretch · 4 reps par côté", html)
 
     def test_unknown_block_type_is_an_error(self):

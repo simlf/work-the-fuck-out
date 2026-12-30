@@ -23,7 +23,7 @@ What the project is for, and what it refuses to become, is in [VISION.md](VISION
 
 <table>
   <tr>
-    <td align="center" valign="top" width="33%"><img src="docs/assets/watch-warm-up.png" width="220" alt="Watch screen: warm-up drill Corde a sauter (ou shadow boxing), a green ring around a 0:28 countdown, START stop."><br><sub>Warm-up drills on a timer</sub></td>
+    <td align="center" valign="top" width="33%"><img src="docs/assets/watch-warm-up.png" width="220" alt="Watch screen: warm-up drill Jumping jacks, a green ring around a 0:28 countdown, START stop."><br><sub>Warm-up drills on a timer</sub></td>
     <td align="center" valign="top" width="33%"><img src="docs/assets/watch-ramp-up.png" width="220" alt="Watch screen: A1 Montee 1/3, Developpe couche halteres 14 kg/main x6, 50% de 30 kg/main."><br><sub>Ramp-up sets from today's load</sub></td>
     <td align="center" valign="top" width="33%"><img src="docs/assets/watch-working-set.png" width="220" alt="Watch screen: A1a Superset tour 1/3, Tractions lestees 5-7 reps at +7.5 kg, RIR 2-3."><br><sub>Supersets with reps, load and RIR</sub></td>
   </tr>
