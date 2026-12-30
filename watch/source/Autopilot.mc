@@ -70,6 +70,12 @@ class Autopilot {
             v.select();
         }
         if (n == 21) { v.select(); }           // pause skipped: second leg of the same set
+        if (n == 22) {                         // the note of a planned run, as START on the home screen's run line opens it
+            var run = {"k" => "r", "t" => "interval", "d" => 50, "z" => 4, "x" => 10000,   // an invented run
+                       "o" => "Echauffement 10 min. 5 x 4 min allure 10 km, recup 2 min. Retour au calme 10 min."};
+            var note = new RunNoteView(Fmt.localDate(), run);
+            WatchUi.pushView(note, new RunNoteDelegate(note), WatchUi.SLIDE_IMMEDIATE);
+        }
         if (n == 23) { timer.stop(); }
     }
 }

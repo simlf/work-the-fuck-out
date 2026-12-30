@@ -14,6 +14,7 @@
 | `backend/` | Cloudflare Worker + D1: plan, workouts, session and run recaps, agenda, run history, health, agent context API |
 | `cli/wtfo` | command line for the owner and their agents (stdlib Python) |
 | `backend/lab.sh` | local Worker (`wrangler dev`) seeded with the plan and today's agenda, for the simulator (`mise run lab-server`) |
+| `site/`, `tools/build_site.py` | the public landing page and its builder (`mise run site`), see [site.md](site.md) |
 
 ## Build and test
 
@@ -27,7 +28,7 @@ mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and de
 mise tasks        # every task with its description
 ```
 
-Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `program`, `agenda <start> <weeks>`, `image`, `hooks`, `clean`.
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `program`, `agenda <start> <weeks>`, `site` (build the landing page), `image`, `hooks`, `clean`.
 
 ```sh
 mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
@@ -38,7 +39,7 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 
 | Suite | Target | Runs in |
 |---|---|---|
-| program compiler | `mise run test:program` | host (Python) |
+| program compiler, profiles, landing page | `mise run test:program` | host (Python) |
 | Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
 | CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
 | Docker leftovers | `mise run test:docker` | Docker: real compiles, one finished and two interrupted, must leave no network |
@@ -47,6 +48,9 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 CI (GitHub Actions) runs the first three. The last two compile the watch app, which needs the Garmin device
 files, and the watch suite also needs the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
 `screencapture -l <id>`.
+
+A second workflow, `site`, builds the landing page on a push to `main` that touches what it is built from, and
+publishes it once the repository holds the hosting's secrets ([site.md](site.md#hosting)).
 
 ## README screenshots
 
@@ -63,3 +67,5 @@ tools/ciq.sh watch/demo.jungle build/muscu-demo.prg -w
 The autopilot moves on every 3 s. Capture the window during each step with `screencapture -o -l <id>`, then cut the
 round display out (454 px, 908 px in a Retina capture) to a 440 px PNG, twice the 220 px the README shows, with a
 transparent outside.
+
+The landing page has its own screens, taken the same way with invented loads: see [site.md](site.md#screenshots).

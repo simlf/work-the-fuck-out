@@ -1,0 +1,79 @@
+{
+  "_doc": [
+    "Settings of the landing page that tools/build_site.py builds into build/site/ (see docs/site.md).",
+    "origin: where the page is served; it goes into the canonical, hreflang and share links and into the recap example's last line.",
+    "indexable: true lets search engines list the page; false writes noindex into each page and into the X-Robots-Tag header.",
+    "languages: the folder each language is built into, the first one being the default.",
+    "allowed_hosts: every host name the built files may name. The build fails on any other, so a server address cannot slip in. www.w3.org is there for the namespace an SVG file must declare; nothing is fetched from it.",
+    "links: targets of the [label](key) links in en.json and fr.json. A value is one address, or one per language.",
+    "shots: the watch screenshots of the first section, in order; each is shots/watch-<name>.webp and has its caption and description in both languages.",
+    "gallery: the drawings shown, by the exercise name watch/drawings.json lists them under.",
+    "demo: the warm-up drill the playable watch opens on, by its name in watch/drawings.json, and its invented start loads in kg. The screenshots under shots/ were taken with the same loads.",
+    "install: the commands of the install section, in order; `says` names the comment each language writes above one.",
+    "in_words: what the copy says in words instead of figures. The build compares each with the repository and fails when they differ: change the words in en.json and fr.json, then the value here."
+  ],
+  "origin": "https://wtfo.simonlefourn.fr",
+  "repository": "https://github.com/simlf/work-the-fuck-out",
+  "indexable": true,
+  "languages": {
+    "en": "",
+    "fr": "fr/"
+  },
+  "allowed_hosts": [
+    "wtfo.simonlefourn.fr",
+    "simonlefourn.fr",
+    "github.com",
+    "creativecommons.org",
+    "openfontlicense.org",
+    "www.w3.org"
+  ],
+  "links": {
+    "case": {
+      "en": "https://simonlefourn.fr/projects/wtfo",
+      "fr": "https://simonlefourn.fr/fr/projets/wtfo"
+    },
+    "cc": {
+      "en": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "fr": "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"
+    },
+    "workout-guide": "https://github.com/bryllim/workout-guide",
+    "everkinetic": "https://github.com/everkinetic/data",
+    "open-exercise-art": "https://github.com/AlexMollard/Open-Exercise-Art"
+  },
+  "shots": ["warm-up", "ramp-up", "working-set", "reps", "rest", "swap"],
+  "gallery": [
+    "Tractions lestees",
+    "Developpe couche halteres",
+    "Squat",
+    "Romanian deadlift",
+    "Squat bulgare",
+    "Dips lestes",
+    "Face pull",
+    "Hollow hold"
+  ],
+  "demo": {
+    "warm_up": "Jumping jacks",
+    "pull_up_added_kg": 2.5,
+    "bench_per_hand_kg": 22
+  },
+  "install": [
+    {"run": "brew install mise"},
+    {"run": "git clone {repository}"},
+    {"run": "cd {folder}"},
+    {"run": "mise run setup", "says": "setup"},
+    {"run": "mise run doctor", "says": "doctor"},
+    {"run": "mise run sheet", "says": "sheet"},
+    {"run": "mise run profile:new mine", "says": "profile"},
+    {"run": "mise set --file mise.local.toml WTFO_PROFILE=mine"},
+    {"run": "mise run watch:install", "says": "install"}
+  ],
+  "in_words": {
+    "watch_models": ["fr965"],
+    "foundation": {"strength": 3, "run": 1},
+    "run_types": 7,
+    "poses": 3,
+    "own_drawings": 3,
+    "gallery_set": "workout-guide",
+    "gallery_drawings": 8
+  }
+}

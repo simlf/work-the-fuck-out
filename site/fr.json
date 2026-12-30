@@ -1,0 +1,181 @@
+{
+  "name": "Français",
+  "title": "work the fuck out : ta séance de muscu sur ta montre Garmin",
+  "description": "Une app Connect IQ qui mène ta séance de muscu sur une Forerunner 965, un serveur qui retient ce que tu as fait, une API qu’un agent IA lit pour ajuster la suite. Code ouvert.",
+  "share_alt": "Work the fuck out, à côté d’un écran de montre Garmin qui affiche un superset de tractions lestées.",
+  "skip": "Aller au contenu",
+  "nav": "Liens",
+  "hero": {
+    "kicker": "Muscu et course sur montre Garmin",
+    "lede": "Ta séance de muscu tourne sur ta montre Garmin. Entre deux séances, un agent IA lit ce que tu as fait et ajuste la suite.",
+    "cta": "Ouvrir le dépôt sur GitHub",
+    "honest": "Ce qui marche, ce qui ne marche pas",
+    "note": "Projet personnel, code ouvert (MIT). Pas de store, pas de compte : tu l’installes chez toi."
+  },
+  "watch": {
+    "label": "Écran de la montre, démo : ",
+    "note": "Démo rejouée dans la page, charges inventées. Les vraies captures sont juste en dessous.",
+    "help": "START passe à la suite. UP et DOWN changent les reps, la charge ou le repos.",
+    "pause": "Mettre en pause",
+    "play": "Relancer"
+  },
+  "shots": {
+    "code": "A1",
+    "label": "Sur la montre",
+    "title": "Ce que tu vois entre deux séries",
+    "items": {
+      "warm-up": {
+        "caption": "Échauffement chronométré, avec le dessin du mouvement",
+        "alt": "Écran de la montre : Jumping jacks, un dessin du mouvement au-dessus d’un compte à rebours 0:29 dans un anneau vert, tour 1/2."
+      },
+      "ramp-up": {
+        "caption": "Montées en charge calculées depuis la charge du jour",
+        "alt": "Écran de la montre : A1 Montee 1/3, Developpe couche halteres 10 kg/main x6, 50% de 22 kg/main."
+      },
+      "working-set": {
+        "caption": "Supersets : reps, charge et marge (RIR)",
+        "alt": "Écran de la montre : A1a Superset tour 1/3, Tractions lestees, 5-7 reps, +2.5 kg, RIR 2-3."
+      },
+      "reps": {
+        "caption": "Tu notes les reps faites",
+        "alt": "Écran de la montre : Reps faites ? Tractions lestees, 7, cible 5-7 @ +2.5 kg, START ok."
+      },
+      "rest": {
+        "caption": "Repos chronométré, puis ce qui vient",
+        "alt": "Écran de la montre : REPOS, 0:13 dans un anneau bleu, Superset, reste 5 series, puis Developpe couche halteres 22 kg/main x6-8."
+      },
+      "swap": {
+        "caption": "Machine prise ? Tu changes d’exercice",
+        "alt": "Écran de la montre : menu Quel exercice ? avec Squat et Rowing buste supporte."
+      }
+    },
+    "note": "Captures prises dans le simulateur Connect IQ, sur une Forerunner 965, avec des charges inventées. L’app parle français, sans accents."
+  },
+  "loop": {
+    "code": "A2",
+    "label": "La boucle",
+    "title": "La montre mène, le serveur retient, l’agent ajuste",
+    "items": [
+      {
+        "title": "La montre mène la séance",
+        "text": "Elle déroule le programme de bout en bout et applique la double progression : toutes les séries en haut de la fourchette, et la charge monte à la séance suivante. Sans réseau, elle garde son programme embarqué."
+      },
+      {
+        "title": "Le serveur retient ce qui s’est passé",
+        "text": "Un Worker Cloudflare et sa base D1 gardent le plan, l’agenda daté et ce que tu as vraiment fait. Une valeur hors limites est refusée, jamais corrigée en silence : la montre exécute exactement ce qui a été écrit."
+      },
+      {
+        "title": "L’agent ajuste la suite",
+        "text": "N’importe quel agent IA lit `GET /v1/context`, puis écrit les prochains jours avec `PUT /v1/agenda`. Il conseille entre les séances. Il n’est jamais sur le chemin d’une série."
+      }
+    ],
+    "note": "La ligne de commande `wtfo` passe par la même API."
+  },
+  "week": {
+    "code": "A3",
+    "label": "Une semaine",
+    "title": "Trois séances et une course. Le reste est offert.",
+    "intro": "Le profil de départ pose une fondation : trois séances full body en rotation A-B-C et une course facile. Yoga, intervalles et vélo sont du bonus : proposés, jamais dus, jamais rattrapés.",
+    "foundation": "Fondation",
+    "bonus": "Bonus",
+    "days": ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+    "strength": "Full body",
+    "items": {
+      "easy-run": "Course facile",
+      "yoga-mobility": "Yoga ou mobilité",
+      "hiit-off-feet": "Intervalles",
+      "long-ride": "Vélo long facile"
+    },
+    "minutes": "{n} min",
+    "note": "Une séance vise {session_min} à {session_max} minutes, avec un plafond à {session_cap} : le programme dit quoi couper en premier. Ses choix sont argumentés dans ses notes, avec les études citées et ce qui n’a pas pu être vérifié. [Lire le programme de départ](repo:profiles/starter/program.json)."
+  },
+  "run": {
+    "code": "A4",
+    "label": "Course à pied",
+    "title": "La course du jour se lance au poignet",
+    "intro": "Une course facile par semaine fait partie de la fondation. Elle suit le même trajet que la muscu : l’agent l’écrit, la montre la lance, le serveur la relit.",
+    "items": [
+      {
+        "title": "Planifiée par l’agent",
+        "text": "Sept types de course, de l’endurance fondamentale au fractionné. Durée ou distance, blocs, cible d’allure ou de fréquence cardiaque."
+      },
+      {
+        "title": "Lancée au poignet",
+        "text": "START sur la ligne de course ouvre l’activité Course de Garmin avec la séance du jour. La note de l’agent s’affiche d’abord."
+      },
+      {
+        "title": "Relue après coup",
+        "text": "Envoyée au serveur par ton agent ou par `wtfo run add`, la course faite est rapprochée de celle prévue : faite, sautée ou en plus."
+      },
+      {
+        "title": "Bornée par toi",
+        "text": "Tu fixes une distance maximale et sa date de fin. Le serveur refuse une course planifiée qui la dépasse, sans la raboter."
+      }
+    ],
+    "shot": {
+      "caption": "La note de l’agent, affichée avant la course. Capture prise dans le simulateur, avec une course inventée.",
+      "alt": "Écran de la montre : Course fractionne 50 min, zone 4, max 10 km, puis la note de la course : Echauffement 10 min. 5 x 4 min allure 10 km, recup 2 min. Retour au calme 10 min. START Course."
+    },
+    "recap_tag": "Exemple inventé",
+    "recap_note": "Après la course, l’API répond un titre et une description comme ceux-ci. Ton agent les publie où tu tiens tes courses, Strava par exemple. L’API n’écrit rien sur la fréquence cardiaque et n’envoie rien elle-même.",
+    "note": "L’activité Course de Garmin enregistre la course. wtfo la prépare avant et la relit après."
+  },
+  "honest": {
+    "code": "B1",
+    "label": "Honnêtement",
+    "title": "Ce qui marche. Ce qui ne marche pas.",
+    "yes_title": "Ça marche",
+    "no_title": "Ça ne marche pas, ou ça n’existe pas",
+    "yes": [
+      "Sur une Forerunner 965, la seule montre testée.",
+      "La séance complète sans réseau.",
+      "Le changement d’exercice au poignet quand la machine est prise.",
+      "{drawings} dessins d’exercices, à l’échauffement et à la demande.",
+      "L’enregistrement en activité Musculation de Garmin.",
+      "Une course prévue qui s’ouvre dans l’activité Course de Garmin."
+    ],
+    "no": [
+      "Aucune installation depuis le Connect IQ Store : tu compiles l’app et tu la pousses par câble USB, depuis un Mac.",
+      "Les autres montres Garmin : pas testées.",
+      "L’app n’existe qu’en français.",
+      "Pas d’interface web, pas de compte, pas de multi-utilisateur.",
+      "Personne n’héberge ton serveur à ta place : tu déploies ton propre Worker.",
+      "Ni suivi de nutrition, ni dispositif médical. Pas de séries à tenir, de scores ou d’anneaux."
+    ]
+  },
+  "art": {
+    "code": "B2",
+    "label": "Les dessins",
+    "title": "{drawings} dessins, jusqu’à trois poses chacun",
+    "intro": "À l’échauffement, la montre affiche le mouvement sans qu’on appuie, une pose par seconde. Ailleurs, le dessin est à un appui du menu pause.",
+    "stop": "Arrêter l’animation",
+    "go": "Relancer l’animation",
+    "credits": "Dessins sous licence [CC BY-SA 4.0](cc). [Workout Guide](workout-guide), © 2026 Bryl Lim, en partie adapté d’[Everkinetic](everkinetic) (Greg Priday) ; [Open Exercise Art](open-exercise-art), Alex Mollard, dessins générés par IA puis relus par leur auteur ; trois dessins faits pour ce projet. Modifications : trait seul, blanc sur noir, poses recadrées ensemble dans 300 × 200 pixels, 16 niveaux de gris. Les huit dessins ci-dessus viennent de Workout Guide. [Sources et détail](repo:art/README.md)."
+  },
+  "install": {
+    "code": "C1",
+    "label": "Chez toi",
+    "title": "Installe-le chez toi",
+    "intro": "Il te faut mise, Docker et, pour compiler l’app, le SDK Manager de Garmin avec les fichiers de ta montre.",
+    "says": {
+      "setup": "outils, image de compilation, clé de signature",
+      "doctor": "ce que toi seul peux faire",
+      "sheet": "ton programme en page imprimable, sans montre",
+      "profile": "ton profil : programme, charges, semaine",
+      "install": "montre branchée en USB, ton serveur déployé"
+    },
+    "note": "Sans montre, tu peux déjà essayer : `mise run sheet` écrit ton programme en page imprimable et `mise run lab-server` démarre un serveur local. L’installation sur la montre refuse de démarrer tant que l’app ne connaît pas l’adresse et les jetons de ton propre serveur.",
+    "more": [
+      "[Héberger ton serveur](repo:docs/run-your-own.md)",
+      "[Installer sur la montre](repo:docs/watch.md)",
+      "[La vision du projet](repo:VISION.md)"
+    ]
+  },
+  "footer": [
+    "Fait par Simon Le Fourn. L’envers du décor, côté ingénierie : [l’étude de cas sur simonlefourn.fr](case).",
+    "Code sous licence MIT. Dessins sous CC BY-SA 4.0. Police Roboto, [SIL Open Font License 1.1](file:fonts/OFL.txt).",
+    "Aucun traceur, aucun cookie, aucun script tiers.",
+    "Garmin, Forerunner et Connect IQ sont des marques de Garmin Ltd. ou de ses filiales. Projet indépendant, sans lien avec Garmin.",
+    "Les couleurs de cette page sont celles de la montre : [orange](.c-o) pour l’endroit où tu en es, [vert](.c-g) pour l’échauffement, [bleu](.c-b) pour le repos, [rouge](.c-r) pour ce qui ne passe pas."
+  ]
+}
