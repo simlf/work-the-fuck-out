@@ -39,10 +39,11 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 | program compiler | `mise run test:program` | host (Python) |
 | Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
 | CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
+| Docker leftovers | `mise run test:docker` | Docker: real compiles, one finished and two interrupted, must leave no network |
 | watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
 
-CI (GitHub Actions) runs everything except the watch suite, which needs the Garmin device files
-and the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
+CI (GitHub Actions) runs the first three. The last two compile the watch app, which needs the Garmin device
+files, and the watch suite also needs the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
 `screencapture -l <id>`.
 
 ## README screenshots

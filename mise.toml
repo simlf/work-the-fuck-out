@@ -48,12 +48,13 @@ run = "sh lab.sh"
 
 # Steps run one after another (not in parallel), in order of speed. Must pass before any push.
 [tasks.check]
-description = "Every test suite and build, in order: test:program, test:backend, test:e2e, build, test:watch"
+description = "Every test suite and build, in order: test:program, test:backend, test:e2e, build, test:docker, test:watch"
 run = [
   { task = "test:program" },
   { task = "test:backend" },
   { task = "test:e2e" },
   { task = "build" },
+  { task = "test:docker" },
   { task = "test:watch" },
 ]
 
@@ -72,6 +73,15 @@ description = "wtfo CLI end-to-end against a real local Worker"
 depends = ["backend-deps"]
 dir = "backend"
 run = "sh e2e.sh"
+
+[tasks."test:docker"]
+description = "A compile in Docker, finished or interrupted, leaves no Docker network behind"
+env = { WTFO_PROFILE = "author", WTFO_KEY = ".keys/test.der" }
+run = [
+  "python3 tools/build_program.py",
+  "tools/make-key.sh --test",
+  "python3 -m unittest discover -s tools/docker-tests",
+]
 
 [tasks."test:watch"]
 description = "Watch unit tests on the author's profile: compiled in Docker, run in the Mac Connect IQ simulator"

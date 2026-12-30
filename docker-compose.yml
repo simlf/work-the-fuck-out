@@ -2,6 +2,9 @@ services:
   ciq:
     build: docker
     working_dir: /work
+    # monkeyc works offline. On a network, each checkout's first compile would create a <folder>_default network that
+    # `docker compose run --rm` never removes, and Docker only has addresses for about thirty.
+    network_mode: none
     volumes:
       - .:/work
       # Device definitions downloaded on the Mac with the SDK Manager.
