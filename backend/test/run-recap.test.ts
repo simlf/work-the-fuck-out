@@ -109,6 +109,22 @@ describe("run recap", () => {
     expect(await recapOf(id)).toMatchObject({ description: expect.stringContaining("\nCouru : 6 × 2 min à 4:45/km en moyenne\n") });
   });
 
+  it("gives the objective alone when a scrap of a lap puts the reading out of place", async () => {
+    const work = { t: "work", dur_s: 300, reps: 5, pace_s_per_km: [295, 305], rec: { dur_s: 150 } };
+    await plan([{ kind: "run", type: "interval", duration_min: 55, max_distance_m: 7000, steps: [INTERVALS.steps[0], work, INTERVALS.steps[2]] }]);
+    const effort = lap(300, 995);
+    const rest = lap(150, 310);
+    // Auto-lap fires 1 s before the end of the third effort.
+    const laps = [lap(720, 1700), effort, rest, effort, rest, lap(299, 1000), lap(1, 5), rest, effort, rest, effort, rest, COOL];
+    const { id } = await record({ duration_s: 3330, distance_m: 9100, laps });
+    expect(await recapOf(id)).toEqual({
+      id,
+      date: DAY,
+      title: "Fractionné · 5 × 5 min",
+      description: text("Objectif : 5 × 5 min entre 4:55 et 5:05/km, récup 2 min 30"),
+    });
+  });
+
   it.each([400, 1000])("reads no efforts in the auto-laps of a steady run, with %i m recoveries planned", async (rec) => {
     const work = { t: "work", dist_m: 1000, reps: 5, pace_s_per_km: [280, 290], rec: { dist_m: rec } };
     await plan([{ kind: "run", type: "interval", duration_min: 44, max_distance_m: 7000, steps: [work] }]);
