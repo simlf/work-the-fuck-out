@@ -722,21 +722,18 @@ class WorkoutView extends WatchUi.View {
     }
 
     function fitsUnderClock(dc as Graphics.Dc, items as Array) as Boolean {
-        return fitsAtFullSize(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50);
-    }
-
-    // A list that would only fit with a smaller countdown does not fit: the hint, then the block-end line, give
-    // way first. The 10 px slack is for the blank padding in font boxes, which touches no glyph.
-    function fitsAtFullSize(dc as Graphics.Dc, items as Array, top as Number, bottom as Number) as Boolean {
-        var l = Fmt.layout(dc, items, top, bottom);
-        return (l[3] as Number) <= bottom - top + 10 && (l[0] as Array<Number>)[0] == (items[0] as Array)[0];
+        return Fmt.fits(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50, 10);
     }
 
     // The "+/- 15 s" hint is dropped when a rest's list (a swap, or a long name with its load, can lengthen it)
-    // would not fit above it: the list takes its space and the countdown stays.
+    // would not fit above it at full size: the list takes its space rather than shrink the countdown. The 10 px
+    // slack is for the blank padding in font boxes, which touches no glyph.
     function fitsAboveHint(dc as Graphics.Dc, items as Array) as Boolean {
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
-        return fitsAtFullSize(dc, items, 30 + fh, dc.getHeight() - 50 - fh);
+        var bottom = dc.getHeight() - 50 - fh;
+        var l = Fmt.layout(dc, items, 30 + fh, bottom);
+        // items[0] is the countdown of a block preview, the one font of these lists that shrinks.
+        return (l[3] as Number) <= bottom - (30 + fh) + 10 && (l[0] as Array<Number>)[0] == (items[0] as Array)[0];
     }
 
     function drawRestList(dc as Graphics.Dc, items as Array) as Void {

@@ -924,7 +924,6 @@ function testEveryRestStillFits(logger as Test.Logger) as Boolean {
     var fh = dc.getFontHeight(Graphics.FONT_XTINY);
     var ids = ["A", "B", "C", "S1", "S2"];
     var dropped = 0;
-    var shrunk = 0;
     for (var n = 0; n < ids.size() * 2; n++) {
         setUpStore();
         var w = new Workout(ids[n / 2]);
@@ -952,17 +951,17 @@ function testEveryRestStillFits(logger as Test.Logger) as Boolean {
                 dropped += 1;
                 Test.assert(Fmt.fits(dc, items, 22 + fh, dc.getHeight() - 50, 10));
             }
-            // The countdown is drawn in the font the rest asks for, never a smaller one.
+            // The countdown is drawn in the font the rest asks for, except before C3: its three exercises and a
+            // three-line name keep "Superset fini" and a smaller countdown, as the approved screen shows.
             var drawn = Fmt.layout(dc, items, above ? 30 + fh : 22 + fh, dc.getHeight() - (above ? 50 + fh : 50));
             var countdown = at >= 0 ? 0 : 1;
-            if ((drawn[0] as Array<Number>)[countdown] != (items[countdown] as Array)[0]) {
-                shrunk += 1;
+            if (at < 0 || !(w.steps[at]["b"] as String).equals("C3")) {
+                Test.assertEqual((drawn[0] as Array<Number>)[countdown], (items[countdown] as Array)[0]);
             }
         }
     }
     // Two kinds of rest give up the hint: a name that takes three lines with its load and reps, and a block
     // preview whose list would otherwise shrink the countdown.
     Test.assertEqual(dropped, 28);
-    Test.assertEqual(shrunk, 0);
     return true;
 }

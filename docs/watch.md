@@ -58,8 +58,8 @@ session's last one, and otherwise its round in orange (`A2a Superset tour 2/3`).
 
 On any rest, when the list is too long for the screen (a swap, or a long name with its load such as `Developpe
 epaules halteres assis 32 kg/main x8-12`), the "+/- 15 s" hint is hidden so the list keeps its space; `Superset fini`
-gives way after it if the list still does not fit. The countdown always stays, and neither is kept at the price of
-a smaller countdown.
+gives way after it if the list still does not fit. The countdown always stays. The hint also
+gives way rather than shrink the countdown; before C3, the fullest block, the countdown is drawn smaller.
 
 ## Starting a planned run
 
