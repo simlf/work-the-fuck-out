@@ -31,21 +31,36 @@ load, on its warm-up and everywhere else; an exercise that is never weighted (`i
 
 ## Rests, last sets and sets left
 
-A rest shows `REPOS` and its countdown, then what comes next with the load to put on: `Squat 80 kg`, or `Squat
-40 kg x6` for a warm-up set. While an exercise's working weight is not set (start 0 = calibrate), the watch cannot
-work that load out, so the line reads `poids ?` in yellow (`Squat x6, poids ?`) rather than a share of an unknown
-weight; once the weight is set on its warm-up or working set, rests show it in kilograms.
+A rest shows `REPOS` and its countdown, then what comes next with what to do: `Squat 80 kg x6-8`, `x8-12` alone at
+bodyweight, `0:30 tenue` for a hold, `/cote` for one side at a time, and `Squat 40 kg x6` for a warm-up set. While an
+exercise's working weight is not set (start 0 = calibrate), the watch cannot work that load out, so the line reads
+`poids ?` in yellow (`Squat x6-8, poids ?`) rather than a share of an unknown weight; once the weight is set on its
+warm-up or working set, rests show it in kilograms.
 
-The line above it counts the working sets left in the session, the next one included (`Ensuite - reste 15 series`).
-It turns red as `Ensuite - derniere serie` when the next set is its exercise's last (the block's last round), and as
-`Derniere serie de seance` before the session's last set. A working set's own title says the same: `A2a Derniere
-serie` in red on an exercise's last set, `Derniere serie de seance` on the session's last one, and otherwise its
-round in orange (`A2a Superset tour 2/3`). The rest before the session's last block adds `Dernier bloc - 4 series`
-under the block's name. The counts leave out warm-up sets and follow the steps left, so a skipped block drops out.
+The line above it counts the working sets left in the current superset or exercise, the next one included:
+
+| Before | Superset | Single exercise |
+|---|---|---|
+| a set | `Superset, reste 5 series` | `Exercice, reste 3 series` |
+| the exercise's last set (red) | `Superset, reste 2 series` | `Derniere serie` |
+| the block's last set (red) | `Superset, derniere serie` | `Derniere serie` |
+| a set of the session's last block (orange, red in its last round) | `Dernier superset, reste 4` | `Dernier exercice, reste 3` |
+| the session's last set (red) | `Derniere serie de seance` | `Derniere serie de seance` |
+
+Before a warm-up set it reads `Montee 2/3, reste 6`. The counts leave out warm-up sets.
+
+The rest after a block's last set shows the next block, under `Superset fini` or `Exercice fini` in green: its gear
+can be unloaded. Before the session's last block, `Dernier superset, reste 4` takes the place of the block's name.
+When the next block has no warm-up, its first exercise's line carries the reps.
+
+A working set's own title is `A2a Derniere serie` in red on an exercise's last set, `Derniere serie de seance` on the
+session's last one, and otherwise its round in orange (`A2a Superset tour 2/3`).
 
 On any rest, when the list is too long for the screen (a swap, or a long name with its load such as `Developpe
-epaules halteres assis 32 kg/main`), the "+/- 15 s" hint is hidden so the list keeps its space; the countdown
-always stays.
+epaules halteres assis 32 kg/main x8-12`), the "+/- 15 s" hint is hidden so the list keeps its space; `Superset fini`
+gives way after it if the list still does not fit. The countdown always stays. The hint also
+gives way rather than shrink the countdown; where the list is still too long without it (before C3, the fullest block, and
+before A3 once the lateral raise has a load), `Superset fini` stays and the countdown is drawn smaller.
 
 ## Starting a planned run
 
