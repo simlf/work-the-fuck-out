@@ -6,7 +6,9 @@
 |---|---|
 | `profiles/author/` | the author's profile: program, loads, week template, dated agendas and `settings.json` (app id, app name, watch models, signing key source, timezone). The tests' fixture |
 | `profiles/starter/` | the author's program with the personal numbers removed (start loads, heart rates, dates, sandal notes), the rope instead of jumping jacks as first warm-up step, and its own app id. The default profile |
-| `tools/build_program.py` | flattens the active profile's program into per-session step lists for the watch and writes `watch/manifest.xml` |
+| `tools/build_program.py` | flattens the active profile's program into per-session step lists for the watch, writes `watch/manifest.xml` and the drawing resources |
+| `art/` | the exercise drawings (CC BY-SA 4.0) and their credits; `mise run art` remakes them with `tools/make_art.py` |
+| `watch/drawings.json` | which drawing each exercise name shows |
 | `tools/build_agenda.py` | builds a dated agenda file from the profile's week template |
 | `watch/` | Connect IQ app (Monkey C) |
 | `backend/` | Cloudflare Worker + D1: plan, workouts, session recap, agenda, run history, health, agent context API |

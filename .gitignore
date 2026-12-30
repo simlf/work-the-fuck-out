@@ -10,5 +10,6 @@ mise.local.toml
 watch/manifest.xml
 watch/resources/program/
 watch/resources/profile/
+watch/resources/drawings/
 watch/source/generated/
 backend/test/fixtures/
