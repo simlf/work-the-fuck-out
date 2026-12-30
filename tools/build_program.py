@@ -20,7 +20,8 @@ the "~" is the exercise it replaces) with "i" = its order in the menu. An altern
 own load settings (never loads.json), so swapping cannot touch the original's progression. A
 logged set uses the alternative's key, which already names the original.
 Load keys: inc step, w0 start weight, add 1 = added to bodyweight, ph 1 = dumbbell lift, the logged
-weight is one dumbbell (per hand). db, bw and the session's tv go to the server only (see for_watch).
+weight is one dumbbell (per hand). db and the session's tv are for the server's recap: the built-in program
+leaves them out, and a synced watch downloads and ignores them.
 To keep the session resource small (Connect IQ warns above 8 kB), an alternative leaves out what
 it shares with the exercise it replaces: sets, rir, the reps range / hold when unchanged, and a
 zero start weight. The watch fills them in from the key when it loads the session.
@@ -67,11 +68,9 @@ ALT_SEP = "~"
 
 
 def tonnage_attributes(entry, raw):
-    """What only the session recap reads (backend/src/recap.ts): db 1 = one dumbbell, bw 1 = the body is lifted."""
+    """What only the session recap reads (backend/src/recap.ts): db 1 = one dumbbell."""
     if raw.get("one_dumbbell"):
         entry["db"] = 1
-    if raw.get("bodyweight"):
-        entry["bw"] = 1
 
 
 def alternative_entry(orig_key, orig, raw, name, order):
@@ -213,14 +212,14 @@ def build_session(sess, general_warmup, loads):
                     step["j"] = "abcdefgh"[j]
                 steps.append(step)
 
-    # tv tells the recap that this compiler writes db and bw, so that their absence means "no".
+    # tv tells the recap that this compiler writes db, so that its absence means "no".
     return {"id": sid, "name": sess["name"], "tv": 1, "steps": steps, "ex": ex}
 
 
 def for_watch(session):
     """The session as the watch build embeds it: without what only the server's recap reads, so that those
     attributes take nothing from the resource size the watch is limited by."""
-    ex = {k: {a: v for a, v in e.items() if a not in ("db", "bw")} for k, e in session["ex"].items()}
+    ex = {k: {a: v for a, v in e.items() if a != "db"} for k, e in session["ex"].items()}
     return {**{k: v for k, v in session.items() if k != "tv"}, "ex": ex}
 
 

@@ -11,11 +11,10 @@ export type Exercise = {
   ph?: 1; // the weight is ONE dumbbell
   db?: 1; // a per-hand exercise done with a single dumbbell
   add?: 1; // the weight is added to bodyweight
-  bw?: 1; // a pull-up or a dip: the body is lifted
 };
 
 export type CompiledSession = {
-  // Set by a compiler that writes db and bw. Without it, their absence says nothing.
+  // Set by a compiler that writes db. Without it, its absence says nothing.
   tv?: number;
   ex: Record<string, Exercise>;
 };
@@ -29,8 +28,6 @@ export type RecapInput = {
   plan: CompiledSession | null;
   // Names to show for keys `plan` does not have. They name a line and never count towards the total.
   names?: Record<string, string>;
-  // Set: pull-ups and dips count it on top of the added load. Unset: only loads count.
-  bodyweightKg?: number;
 };
 
 export type Recap = { title: string; description: string; tonnage_kg: number | null };
@@ -48,19 +45,19 @@ function exerciseOf(plan: CompiledSession | null, key: string): (Exercise & { ti
   return { ...own, timed: hold !== undefined };
 }
 
-// Kilograms one set moved, or null when the plan does not say enough to know.
-function setTonnage(set: LoggedSet, ex: ReturnType<typeof exerciseOf>, tv: boolean, bodyweightKg?: number): number | null {
-  const load = set.weight ?? 0;
-  if (load === 0 && bodyweightKg === undefined) return 0;
+// Kilograms one set moved, or null when what is known does not say.
+function setTonnage(set: LoggedSet, ex: ReturnType<typeof exerciseOf>, tv: boolean): number | null {
+  // The watch sends no weight at all for an exercise that is never loaded.
+  if (set.weight === null) return 0;
   if (!ex) return null;
   if (ex.timed) return 0;
-  if (bodyweightKg !== undefined && !tv) return null;
+  // The watch sends 0 for a weight never set. Only on added load is 0 a real figure: no belt weight.
+  if (set.weight === 0) return ex.add ? 0 : null;
   // Two sides and per hand: two dumbbells (lunges) or one (one-arm row), which only db tells apart.
   if (ex.ph && ex.ps && !tv) return null;
-  const body = bodyweightKg !== undefined && ex.bw ? bodyweightKg : 0;
   const dumbbells = ex.ph && !ex.db ? 2 : 1;
   const sides = ex.ps ? 2 : 1;
-  return (load * dumbbells + body) * set.reps * sides;
+  return set.weight * dumbbells * set.reps * sides;
 }
 
 function exerciseLine(sets: LoggedSet[], name: string, ex: ReturnType<typeof exerciseOf>): string {
@@ -82,14 +79,14 @@ function exerciseLine(sets: LoggedSet[], name: string, ex: ReturnType<typeof exe
   return `- ${name} : ${parts.join(", ")}`;
 }
 
-export function recap({ session, sets, plan, names, bodyweightKg }: RecapInput): Recap {
+export function recap({ session, sets, plan, names }: RecapInput): Recap {
   // A set logged with no rep was not performed.
   const done = sets.filter((s) => s.reps > 0);
   const tv = plan?.tv !== undefined;
   let total: number | null = 0;
   const byExercise = new Map<string, LoggedSet[]>();
   for (const s of done) {
-    const kg = setTonnage(s, exerciseOf(plan, s.exercise), tv, bodyweightKg);
+    const kg = setTonnage(s, exerciseOf(plan, s.exercise), tv);
     total = total === null || kg === null ? null : total + kg;
     byExercise.set(s.exercise, [...(byExercise.get(s.exercise) ?? []), s]);
   }

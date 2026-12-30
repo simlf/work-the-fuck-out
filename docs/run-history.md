@@ -67,6 +67,6 @@ Tonnage counts the logged working sets, as weight times reps:
 - a per-side exercise counts both sides;
 - added weight counts as the weight added, and a timed hold counts nothing.
 
-How each exercise counts comes from the plan version the watch ran. When that does not say (no plan version on the upload, an exercise the plan does not have, or a per-hand per-side exercise in a plan pushed before these attributes existed), `tonnage_kg` is `null` and neither the title nor the description gives a total. Push the plan again after updating so that new sessions have them.
+How each exercise counts comes from the plan version the watch ran. When that does not say (no plan version on the upload, an exercise the plan does not have, a per-hand per-side exercise in a plan pushed before these attributes existed, or a loaded exercise logged with its weight never set, which the watch sends as 0; added load at 0, such as dips without a belt, counts 0 and keeps the total), `tonnage_kg` is `null` and neither the title nor the description gives a total. Push the plan again after updating so that new sessions have them.
 
-Bodyweight is not counted. To add it to pull-ups and dips (the exercises the program marks `bodyweight`), set it in kilograms as a private Worker setting: `wrangler secret put BODYWEIGHT_KG`. Whoever sees the published figure could work the weight out. Never commit it.
+Bodyweight is not counted.

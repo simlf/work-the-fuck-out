@@ -3,7 +3,6 @@
 import { exports } from "cloudflare:workers";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import app from "../src/index";
 // Real compiled sessions of the author's profile (mise run fixtures writes them).
 import sA from "./fixtures/sessions/sA.json";
 import sB from "./fixtures/sessions/sB.json";
@@ -82,13 +81,6 @@ describe("session recap", () => {
     expect(list.workouts.map((w) => w.id)).toEqual([id]);
   });
 
-  it("adds a private bodyweight to pull-ups and dips only when one is set", async () => {
-    const id = await upload("B", EXAMPLE_B, await pushPlan({ B: sB }));
-    const res = await app.fetch(new Request(`https://wtfo.test/v1/workouts/${id}/recap`, { headers: AGENT }), { ...env, BODYWEIGHT_KG: "75" });
-    // 7695 + 75 kg x 18 dips
-    expect(await res.json()).toMatchObject({ title: "Muscu B · 9,0 t", tonnage_kg: 9045 });
-  });
-
   it("counts the one-arm row's single dumbbell twice and two-dumbbell unilateral work four times", async () => {
     const version = await pushPlan({ A: sA, B: sB });
     const row = await upload("A", sets("A.rowing-buste-supporte~rowing-haltere-un-bras", 1, 10, 30), version);
@@ -120,6 +112,19 @@ describe("session recap", () => {
     await env.DB.prepare("DELETE FROM workouts").run();
     const { tv: _, ...old } = sB;
     expect(await recapOf(await upload("B", EXAMPLE_B, await pushPlan({ B: old })))).toMatchObject(noTotal);
+  });
+
+  it("gives no total for a weight never set, and keeps it for added load at 0", async () => {
+    // The watch sends 0 for both: an unset weight on a plain lift, and dips done without a belt.
+    const version = await pushPlan({ B: sB });
+    const unset = await recapOf(await upload("B", [...EXAMPLE_B, ...sets("B.lat-pulldown", 1, 10, 0)], version));
+    expect(unset).toMatchObject({ title: "Muscu B", tonnage_kg: null });
+    expect(unset.description).toContain("- Lat pulldown : 3 × 10 à 50 kg, 1 × 10\n");
+
+    await env.DB.prepare("DELETE FROM workouts").run();
+    const noBelt = await recapOf(await upload("B", sets("B.dips-lestes", 3, 6, 0).concat(sets("B.lat-pulldown", 3, 10, 50)), version));
+    expect(noBelt).toMatchObject({ title: "Muscu B · 1,5 t", tonnage_kg: 1500 });
+    expect(noBelt.description).toContain("- Dips lestes : 3 × 6\n");
   });
 
   it("is read by the agent token only", async () => {

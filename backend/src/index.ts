@@ -10,8 +10,6 @@ export interface Env {
   WATCH_TOKEN: string;
   // IANA zone of the user's calendar days (the profile's timezone setting, a wrangler var). Default Europe/Paris.
   TIMEZONE?: string;
-  // The user's bodyweight, a private setting. Set: the recap adds it to pull-ups and dips. Unset: loads only.
-  BODYWEIGHT_KG?: string;
 }
 
 type Role = "agent" | "watch";
@@ -299,14 +297,6 @@ app.get("/v1/workouts", AGENT, async (c) => {
   return c.json({ workouts: await workoutsSince(c.env.DB, sinceEpoch(since, 3650), limit) });
 });
 
-// A wrong figure is refused rather than published or dropped: the recap is shown to other people.
-function bodyweightKg(v: string | undefined): number | undefined {
-  if (!v) return undefined;
-  const kg = Number(v);
-  if (!(kg >= 30 && kg <= 250)) throw new Error("BODYWEIGHT_KG must be a number of kilograms in 30..250");
-  return kg;
-}
-
 app.get("/v1/workouts/:id/recap", AGENT, async (c) => {
   const w = await c.env.DB.prepare("SELECT id, session, started_at, duration_s, plan_version FROM workouts WHERE id = ?")
     .bind(Number(c.req.param("id")))
@@ -324,7 +314,6 @@ app.get("/v1/workouts/:id/recap", AGENT, async (c) => {
     sets,
     plan: row ? (JSON.parse(row.body) as CompiledSession) : null,
     names: await exerciseNames(c.env.DB),
-    bodyweightKg: bodyweightKg(c.env.BODYWEIGHT_KG),
   });
   return c.json({
     id: w.id,
