@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from build_program import beta_id, compile_program
+from build_program import beta_id, compile_program, for_watch
 
 ROOT = Path(__file__).resolve().parent.parent
 # The fixture is the author's profile, whatever profile is active.
@@ -44,6 +44,11 @@ class CompileProgramTest(unittest.TestCase):
         self.assertEqual(ex["B.lat-pulldown~tractions-prise-neutre"].get("bw"), 1)
         self.assertNotIn("bw", ex["B.dips-lestes~dips-machine-a-charge-guidee"])
         self.assertEqual({s["tv"] for s, _ in self.sessions.values()}, {1})
+        # They are for the server: the program embedded in the watch build does not grow.
+        embedded = for_watch(self.sessions["B"][0])
+        self.assertNotIn("tv", embedded)
+        self.assertNotIn("bw", embedded["ex"]["B.dips-lestes"])
+        self.assertEqual(embedded["ex"]["B.dips-lestes"]["n"], "Dips lestes")
 
     def test_b2_leads_with_the_bulgarian_so_breathing_does_not_cap_the_load(self):
         # Owner, 2026-12-10: in the old pulldown-first superset the cardio gave out before the legs.

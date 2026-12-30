@@ -20,7 +20,7 @@ the "~" is the exercise it replaces) with "i" = its order in the menu. An altern
 own load settings (never loads.json), so swapping cannot touch the original's progression. A
 logged set uses the alternative's key, which already names the original.
 Load keys: inc step, w0 start weight, add 1 = added to bodyweight, ph 1 = dumbbell lift, the logged
-weight is one dumbbell (per hand). The watch ignores db, bw and the session's tv (see tonnage_attributes).
+weight is one dumbbell (per hand). db, bw and the session's tv go to the server only (see for_watch).
 To keep the session resource small (Connect IQ warns above 8 kB), an alternative leaves out what
 it shares with the exercise it replaces: sets, rir, the reps range / hold when unchanged, and a
 zero start weight. The watch fills them in from the key when it loads the session.
@@ -217,6 +217,13 @@ def build_session(sess, general_warmup, loads):
     return {"id": sid, "name": sess["name"], "tv": 1, "steps": steps, "ex": ex}
 
 
+def for_watch(session):
+    """The session as the watch build embeds it: without what only the server's recap reads, so that those
+    attributes take nothing from the resource size the watch is limited by."""
+    ex = {k: {a: v for a, v in e.items() if a not in ("db", "bw")} for k, e in session["ex"].items()}
+    return {**{k: v for k, v in session.items() if k != "tv"}, "ex": ex}
+
+
 def estimate_s(session, raw_by_key):
     total = 0
     for st in session["steps"]:
@@ -289,6 +296,8 @@ def main():
 
     built = []
     for session, mins in compiled:
+        if not args.sessions_only:
+            session = for_watch(session)
         (out / f"s{session['id']}.json").write_text(json.dumps(session, ensure_ascii=False, separators=(",", ":")))
         built.append(session)
         print(f"{session['id']:>3}  {len(session['steps']):>3} steps  ~{mins:4.0f} min  {session['name']}")
