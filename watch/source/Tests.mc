@@ -953,7 +953,7 @@ function testEveryRestStillFits(logger as Test.Logger) as Boolean {
             }
             // The countdown is drawn in the font the rest asks for, except where the list is too long even without
             // the hint and keeps "Superset fini", as the approved screen before C3 shows: there, and before A3
-            // when its lateral raise takes three lines with a two-digit load.
+            // once its lateral raise has a load, which takes its line to three.
             var drawn = Fmt.layout(dc, items, above ? 30 + fh : 22 + fh, dc.getHeight() - (above ? 50 + fh : 50));
             var countdown = at >= 0 ? 0 : 1;
             var block = at >= 0 ? w.steps[at]["b"] as String : "";

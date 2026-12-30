@@ -29,7 +29,7 @@ What the project is for, and what it refuses to become, is in [VISION.md](VISION
   </tr>
   <tr>
     <td align="center" valign="top"><img src="docs/assets/watch-reps.png" width="220" alt="Watch screen: Reps faites ? for Tractions lestees, 7, cible 5-7 @ +7.5 kg, START ok."><br><sub>Log the reps you did</sub></td>
-    <td align="center" valign="top"><img src="docs/assets/watch-rest.png" width="220" alt="Watch screen: REPOS, a 0:14 countdown inside a blue ring, Ensuite - reste 21 series, then Developpe couche halteres 30 kg/main."><br><sub>Rest timer, then what comes next</sub></td>
+    <td align="center" valign="top"><img src="docs/assets/watch-rest.png" width="220" alt="Watch screen: REPOS, a 0:13 countdown inside a blue ring, Superset, reste 5 series, then Developpe couche halteres 30 kg/main x6-8."><br><sub>Rest timer, then what comes next</sub></td>
     <td align="center" valign="top"><img src="docs/assets/watch-swap.png" width="220" alt="Watch screen: Quel exercice ? menu listing Squat and Rowing buste supporte."><br><sub>Machine taken? Swap the exercise</sub></td>
   </tr>
 </table>
