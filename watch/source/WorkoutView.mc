@@ -384,20 +384,62 @@ class WorkoutView extends WatchUi.View {
         return [sessionLast || isLastRound(st) ? Graphics.COLOR_RED : Graphics.COLOR_ORANGE, s];
     }
 
-    // The line above the next step on a rest, as [color, text]: that the next set is its exercise's last or
-    // the session's last, else how many working sets are left. `left` counts the next set among them.
-    function nextTitle(next as Dictionary, left as Number) as Array {
-        var isSet = (next["t"] as String).equals("s");
-        if (isSet && left == 1) {
-            return [Graphics.COLOR_RED, "Derniere serie de seance"];
+    // Working sets from step `i` to the end of its block, step `i` included.
+    function setsInBlock(i as Number) as Number {
+        var n = 0;
+        var b = w.steps[i]["b"] as String;
+        for (var k = i; k < w.steps.size() && (w.steps[k]["b"] as String).equals(b); k++) {
+            if ((w.steps[k]["t"] as String).equals("s")) {
+                n += 1;
+            }
         }
-        if (isLastRound(next)) {
-            return [Graphics.COLOR_RED, "Ensuite - derniere serie"];
+        return n;
+    }
+
+    // "Dernier superset, 4 series" is wider than the screen's text area, so the last block drops the noun.
+    function lastBlockTitle(superset as Boolean, n as Number) as String {
+        return (superset ? "Dernier superset, reste " : "Dernier exercice, reste ") + n;
+    }
+
+    // The line above the next step on a rest, as [color, text]; `i` is that step. The owner asked for the sets
+    // left in the superset or exercise, not in the session, to know when its gear can be unloaded.
+    function nextTitle(i as Number) as Array {
+        var st = w.steps[i];
+        var t = st["t"] as String;
+        if (t.equals("r")) {
+            // "puis 6 series" would wrap: it is wider than the screen's text area.
+            return [Graphics.COLOR_LT_GRAY, "Montee " + st["i"] + "/" + st["c"] + ", reste " + setsInBlock(i)];
         }
-        if (left > 0) {
-            return [Graphics.COLOR_LT_GRAY, "Ensuite - reste " + left + (left > 1 ? " series" : " serie")];
+        if (!t.equals("s")) {
+            return [Graphics.COLOR_LT_GRAY, "Ensuite"];
         }
-        return [Graphics.COLOR_LT_GRAY, "Ensuite"];
+        var superset = st.hasKey("j");
+        var left = setsInBlock(i);
+        var last = w.inLastBlock(i);
+        if (left == 1) {
+            return [Graphics.COLOR_RED, last ? "Derniere serie de seance" : superset ? "Superset, derniere serie" : "Derniere serie"];
+        }
+        var color = isLastRound(st) ? Graphics.COLOR_RED : last ? Graphics.COLOR_ORANGE : Graphics.COLOR_LT_GRAY;
+        return [color, last ? lastBlockTitle(superset, left)
+            : (superset ? "Superset, reste " : "Exercice, reste ") + left + " series"];
+    }
+
+    // What a working set asks for: "x6-10", "x6-8 /cote", "0:30 tenue".
+    function target(e as Dictionary) as String {
+        var t = e.hasKey("hold") ? Fmt.mmss(e["hold"] as Number) + " tenue"
+            : "x" + e["lo"] + (e["hi"] == e["lo"] ? "" : "-" + e["hi"]);
+        return e.hasKey("ps") ? t + " /cote" : t;
+    }
+
+    // Name, load and target of a working set of `key`, the load and target never split from each other.
+    function setText(key as String) as String {
+        var e = w.ex[key] as Dictionary;
+        var name = (e["n"] as String) + " ";
+        if (w.weightOf(key) == null) {
+            return name + glue(target(e));
+        }
+        var load = loadText(key);
+        return name + glue(load.equals("poids ?") ? target(e) + ", poids ?" : load + " " + target(e));
     }
 
     // One-line summary of a step, used for "Ensuite": the load to put on, never a share of one. While the
@@ -411,12 +453,10 @@ class WorkoutView extends WatchUi.View {
         if (t.equals("i")) {
             return (st.hasKey("ss") ? "Superset : " : "") + exNames(st, " + ");
         }
-        var key = st["x"] as String;
-        var s = w.exOf(st)["n"] as String;
         if (t.equals("r")) {
-            return s + " " + glue(rampUnknown(st) ? "x" + st["r"] + ", poids ?" : rampLoad(st) + " x" + st["r"]);
+            return w.exOf(st)["n"] + " " + glue(rampUnknown(st) ? "x" + st["r"] + ", poids ?" : rampLoad(st) + " x" + st["r"]);
         }
-        return w.weightOf(key) == null ? s : s + " " + glue(loadText(key));
+        return setText(st["x"] as String);
     }
 
     // The step's load is missing: a working set or warm-up of an exercise whose working weight is not set.
@@ -635,22 +675,25 @@ class WorkoutView extends WatchUi.View {
         return out;
     }
 
-    // What the rest before the block introduced at step `at` shows under REPOS, as [color, text]:
-    // the block label, that it ends the session and its sets, each exercise with its working load, and the
-    // first warm-up weight under its exercise.
+    // What the rest before the block introduced at step `at` shows under REPOS, as [color, text]: that the
+    // block just done is over, the next block (or that it ends the session), each exercise with its working
+    // load, and the first warm-up weight under its exercise. Without a warm-up the first working set is what
+    // the end of the rest opens, so its line carries the target.
     function previewLines(at as Number) as Array<Array> {
         var st = w.steps[at];
         var xs = st["xs"] as Array<String>;
-        var out = [[Graphics.COLOR_ORANGE, label(st)]] as Array<Array>;
-        if (w.inLastBlock(at)) {
-            var n = w.setsAfter(at);
-            out.add([Graphics.COLOR_RED, "Dernier bloc - " + n + (n > 1 ? " series" : " serie")]);
+        var out = [] as Array<Array>;
+        var done = w.step();
+        if ((done["t"] as String).equals("s")) {
+            out.add([Graphics.COLOR_GREEN, done.hasKey("j") ? "Superset fini" : "Exercice fini"]);
         }
+        out.add([Graphics.COLOR_ORANGE, w.inLastBlock(at) ? lastBlockTitle(st.hasKey("ss"), setsInBlock(at)) : label(st)]);
         var fi = shownAfter(at);
         var first = fi < w.steps.size() && (w.steps[fi]["t"] as String).equals("r") ? w.steps[fi] : null;
         for (var i = 0; i < xs.size(); i++) {
             var lt = loadText(xs[i]);
-            out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, ((w.ex[xs[i]] as Dictionary)["n"] as String) + " " + glue(lt)]);
+            var text = i == 0 && first == null ? setText(xs[i]) : (w.ex[xs[i]] as Dictionary)["n"] + " " + glue(lt);
+            out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, text]);
             if (first != null && (first["x"] as String).equals(xs[i])) {
                 out.add(rampUnknown(first)
                     ? [Graphics.COLOR_YELLOW, "Montee " + glue("x" + first["r"] + ", poids ?")]
@@ -669,9 +712,22 @@ class WorkoutView extends WatchUi.View {
         return items;
     }
 
+    // The preview as drawn: when even the space under the clock cannot hold it, the block-end line goes.
+    function shownPreviewItems(dc as Graphics.Dc, at as Number) as Array {
+        var items = restPreviewItems(at);
+        if ((w.step()["t"] as String).equals("s") && !fitsUnderClock(dc, items)) {
+            items.remove(items[1]);
+        }
+        return items;
+    }
+
+    function fitsUnderClock(dc as Graphics.Dc, items as Array) as Boolean {
+        return Fmt.fits(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50, 10);
+    }
+
     // The "+/- 15 s" hint is dropped when a rest's list (a swap, or a long name with its load, can lengthen it)
-    // would not fit above it: the list takes its space and the countdown stays. The planned C3 overruns the
-    // nominal area by 6 px without touching the hint's glyphs, hence the 10 px slack.
+    // would not fit above it: the list takes its space and the countdown stays. The 10 px slack is for the blank
+    // padding in font boxes: a list a few px over the area does not touch the hint's glyphs.
     function fitsAboveHint(dc as Graphics.Dc, items as Array) as Boolean {
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
         return Fmt.fits(dc, items, 30 + fh, dc.getHeight() - 50 - fh, 10);
@@ -693,7 +749,7 @@ class WorkoutView extends WatchUi.View {
     function drawRest(dc as Graphics.Dc) as Void {
         drawArc(dc, Graphics.COLOR_BLUE);
         var at = introAfterRest();
-        drawRestList(dc, at >= 0 ? restPreviewItems(at) : restItems());
+        drawRestList(dc, at >= 0 ? shownPreviewItems(dc, at) : restItems());
     }
 
     // A rest that previews no block: REPOS, the countdown, then what comes next under a title that says
@@ -703,14 +759,15 @@ class WorkoutView extends WatchUi.View {
             [Graphics.FONT_XTINY, Graphics.COLOR_BLUE, "REPOS"],
             [Graphics.FONT_NUMBER_HOT, Graphics.COLOR_WHITE, Fmt.mmss(remainingS())]
         ];
-        var next = legPause ? w.step() : w.peek();
-        if (next == null) {
+        var i = legPause ? w.idx : shownAfter(w.idx);
+        if (i >= w.steps.size()) {
             return items;
         }
-        var title = nextTitle(next, w.setsAfter(w.idx) + (legPause ? 1 : 0));
+        var next = w.steps[i];
+        var title = nextTitle(i);
         items.add([Graphics.FONT_XTINY, title[0], title[1]]);
         if (legPause) {
-            items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, w.exOf(next)["n"] + " : 2e jambe"]);
+            items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, w.exOf(next)["n"] + " : " + glue("2e jambe " + target(w.exOf(next)))]);
         } else {
             items.add([Graphics.FONT_XTINY, loadMissing(next) ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, summary(next)]);
         }
