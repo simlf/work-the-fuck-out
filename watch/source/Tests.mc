@@ -17,6 +17,7 @@ function setUpStore() as Void {
     gExit = null;
     gRunFocus = null;
     gInSession = false;
+    gBetaOverride = null;
 }
 
 (:testhelper)

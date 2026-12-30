@@ -30,6 +30,7 @@ zero start weight. The watch fills them in from the key when it loads the sessio
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -318,6 +319,24 @@ module Drawings {{
 """)
 
 
+def beta_version(value):
+    """WTFO_BETA as the number of the Store beta to build, 0 for any other build."""
+    if not value:
+        return 0
+    if not (value.isascii() and value.isdigit() and int(value) > 0):
+        raise ProfileError(f"WTFO_BETA must be the beta's version, a whole number from 1, not '{value}'")
+    return int(value)
+
+
+def build_settings(settings, beta):
+    """The profile's settings for this build: the Store beta is another app, with its own id and name."""
+    if not beta:
+        return settings
+    if "beta_app_id" not in settings:
+        raise ProfileError("WTFO_BETA is set and the profile's settings.json has no beta_app_id")
+    return {**settings, "app_id": settings["beta_app_id"], "app_name": f"{settings['app_name']} beta"}
+
+
 def beta_id(settings):
     """The app id of the profile's Store beta, unless this build is that beta."""
     beta = settings.get("beta_app_id", "")
@@ -333,6 +352,8 @@ def main():
     try:
         prof = load_profile(args.profile)
         compiled = compile_program(json.loads(prof.program.read_text()), json.loads(prof.loads.read_text()))
+        beta = beta_version(os.environ.get("WTFO_BETA"))
+        settings = build_settings(prof.settings, beta)
     except (ProfileError, ValueError) as err:
         sys.exit(f"error: {err}")
 
@@ -351,12 +372,12 @@ def main():
     if args.sessions_only:
         return
 
-    write_manifest(prof.settings)
+    write_manifest(settings)
     try:
         write_drawings()
     except ValueError as err:
         sys.exit(f"error: {err}")
-    print(f"profile {prof.name}: app {prof.settings['app_name']} ({prof.settings['app_id']}), devices {', '.join(prof.settings['watch_models'])}")
+    print(f"profile {prof.name}: app {settings['app_name']} ({settings['app_id']}), devices {', '.join(settings['watch_models'])}")
     entries = "\n".join(f'    <jsonData id="s{s["id"]}" filename="s{s["id"]}.json"/>' for s in built)
     (out / "program.xml").write_text(f"<resources>\n{entries}\n</resources>\n")
 
@@ -373,7 +394,9 @@ module ProgramIndex {{
     const NAMES = [{names}];
     const ROTATION = ["A", "B", "C"];
     // The private Store beta this build can hand its server values to; "" in a build that has none, the beta included.
-    const BETA_APP_ID = "{beta_id(prof.settings)}";
+    const BETA_APP_ID = "{beta_id(settings)}";
+    // The version of the Store beta, 0 in any other build (Beta.mc).
+    const BETA_VERSION = {beta};
 
     function res(id as String) as ResourceId? {{
 {branches}

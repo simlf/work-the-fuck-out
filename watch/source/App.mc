@@ -76,7 +76,7 @@ function startWorkout(id as String) as Void {
 
 // Starts a session picked by the owner; while the loads are still to be taken back, asks first.
 function chooseSession(id as String) as Void {
-    if (Loads.pending() && Config.ready()) {
+    if (loadsMissing()) {
         var menu = new WatchUi.Menu2({:title => "Charges absentes"});
         menu.addItem(new WatchUi.MenuItem("Attendre", "recuperer d'abord", :wait, {}));
         menu.addItem(new WatchUi.MenuItem("Demarrer", "charges de depart", :start, {}));
@@ -165,6 +165,10 @@ class StartView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+        if (Beta.version() > 0) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(dc.getWidth() / 2, 8, Graphics.FONT_XTINY, "beta " + Beta.version(), Graphics.TEXT_JUSTIFY_CENTER);
+        }
         Fmt.stack(dc, rows(dc), 30 + fh, dc.getHeight() - 30 - 2 * fh);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         var hint = "START go\nBAS autre";
@@ -273,6 +277,9 @@ class StartDelegate extends WatchUi.BehaviorDelegate {
         if (ProgramIndex.BETA_APP_ID.length() > 0) {
             menu.addItem(new WatchUi.MenuItem("Passer a la beta", "lui passer l'acces", "beta", {}));
         }
+        if (Beta.version() > 0) {
+            menu.addItem(new WatchUi.MenuItem("Vider la beta", "effacer sa memoire", "empty", {}));
+        }
         WatchUi.pushView(menu, new SessionMenuDelegate(), WatchUi.SLIDE_UP);
         return true;
     }
@@ -292,6 +299,13 @@ class SessionMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
         if (id.equals("beta")) {
             Handoff.send();
+            return;
+        }
+        if (id.equals("empty")) {
+            var confirm = new WatchUi.Menu2({:title => "Vider ?"});
+            confirm.addItem(new WatchUi.MenuItem("Annuler", null, :keep, {}));
+            confirm.addItem(new WatchUi.MenuItem("Vider", "charges et acces", :empty, {}));
+            WatchUi.pushView(confirm, new EmptyBetaDelegate(), WatchUi.SLIDE_UP);
             return;
         }
         chooseSession(id);
