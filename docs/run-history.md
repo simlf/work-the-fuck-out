@@ -56,3 +56,17 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
  "elevation_gain_m": 40, "avg_cadence_spm": 170, "source": "garmin", "garmin_activity_id": "11223344556"}
 ```
 
+
+## Recap of a strength session
+
+`GET /v1/workouts/:id/recap` (agent token only; `id` as listed by `GET /v1/workouts`) answers what to publish about one recorded session: `id`, `session`, `date`, `duration_min`, `title` (`Muscu B · 7,7 t`), `description` (tonnage and number of sets, one line per exercise with its loads, then a credit line naming this repository) and `tonnage_kg`. It only reads; nothing is sent anywhere.
+
+Tonnage counts the logged working sets, as weight times reps:
+
+- a per-hand dumbbell exercise counts both dumbbells, unless the program says `one_dumbbell` (the one-arm row);
+- a per-side exercise counts both sides;
+- added weight counts as the weight added, and a timed hold counts nothing.
+
+How each exercise counts comes from the plan version the watch ran. When that does not say (no plan version on the upload, an exercise the plan does not have, a per-hand per-side exercise in a plan pushed before these attributes existed, or a loaded exercise logged with its weight never set, which the watch sends as 0; added load at 0, such as dips without a belt, counts 0 and keeps the total), `tonnage_kg` is `null` and neither the title nor the description gives a total. Push the plan again after updating so that new sessions have them.
+
+Bodyweight is not counted.

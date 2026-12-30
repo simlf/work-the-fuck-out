@@ -21,3 +21,5 @@ mise run deploy
 
 `mise run deploy` uploads the Worker and never touches the database. A Worker deployed ahead of its migrations reads tables and columns the database lacks, and the API answers 500: after `0006_run_facts.sql`, for example, `GET /v1/context` and `GET /v1/runs` fail until it is applied; after `0007_load_copies.sql`, uploads and `/v1/loads` fail. A watch app that sends its loads needs that Worker too: deploy before installing it. The migrations so far only add tables and columns, which the Worker still serving ignores, so applying them first keeps it answering until the deploy replaces it.
 
+Some versions add something to the compiled program, such as the attributes the [session recap](run-history.md#recap-of-a-strength-session) counts from: run `wtfo plan push` after deploying those.
+

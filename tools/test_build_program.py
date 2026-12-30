@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from build_program import beta_id, compile_program
+from build_program import beta_id, compile_program, for_watch
 
 ROOT = Path(__file__).resolve().parent.parent
 # The fixture is the author's profile, whatever profile is active.
@@ -34,6 +34,18 @@ class CompileProgramTest(unittest.TestCase):
         for sid in "ABC":
             _, mins = self.sessions[sid]
             self.assertLessEqual(mins, PROGRAM["target_duration_min"][1], f"{sid}: {mins:.1f} min")
+
+    def test_the_recap_attributes_reach_the_compiled_sessions(self):
+        # Approved Strava recap plan: the one-arm row has one dumbbell, so it counts twice and not four times.
+        single = [k for s, _ in self.sessions.values() for k, e in s["ex"].items() if "db" in e]
+        self.assertEqual(single, ["A.rowing-buste-supporte~rowing-haltere-un-bras"])
+        self.assertEqual({s["tv"] for s, _ in self.sessions.values()}, {1})
+        # They are for the server: the program embedded in the watch build does not grow.
+        embedded = for_watch(self.sessions["A"][0])
+        self.assertNotIn("tv", embedded)
+        row = embedded["ex"]["A.rowing-buste-supporte~rowing-haltere-un-bras"]
+        self.assertNotIn("db", row)
+        self.assertEqual(row["n"], "Rowing haltere un bras")
 
     def test_b2_leads_with_the_bulgarian_so_breathing_does_not_cap_the_load(self):
         # Owner, 2026-12-10: in the old pulldown-first superset the cardio gave out before the legs.

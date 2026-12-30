@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { workoutFile, type RunItem } from "./fit";
 import { BadLoads, deriveLoads, page, parseLoads, type DoneSession, type Entry, type Loads } from "./loads";
+import { recap, type CompiledSession } from "./recap";
 
 export interface Env {
   DB: D1Database;
@@ -274,6 +275,7 @@ async function workoutsSince(db: D1Database, sinceEpoch: number, limit: number) 
     .bind(...ids)
     .all<SetRow>();
   return workouts.map((w) => ({
+    id: w.id,
     session: w.session,
     date: new Date(w.started_at * 1000).toISOString(),
     duration_min: Math.round(w.duration_s / 60),
@@ -293,6 +295,33 @@ app.get("/v1/workouts", AGENT, async (c) => {
   const since = dateParam(c.req.query("since"), "since");
   const limit = Math.min(Number(c.req.query("limit") ?? 50) || 50, 500);
   return c.json({ workouts: await workoutsSince(c.env.DB, sinceEpoch(since, 3650), limit) });
+});
+
+app.get("/v1/workouts/:id/recap", AGENT, async (c) => {
+  const w = await c.env.DB.prepare("SELECT id, session, started_at, duration_s, plan_version FROM workouts WHERE id = ?")
+    .bind(Number(c.req.param("id")))
+    .first<WorkoutRow>();
+  if (!w) return c.json({ error: "unknown workout" }, 404);
+  const { results: sets } = await c.env.DB.prepare("SELECT exercise, reps, weight FROM sets WHERE workout_id = ? ORDER BY idx")
+    .bind(w.id)
+    .all<{ exercise: string; reps: number; weight: number | null }>();
+  // Only the plan the watch ran says how its loads count; the latest one only helps to name a line.
+  const row = await c.env.DB.prepare("SELECT body FROM plan_sessions WHERE version = ? AND id = ?")
+    .bind(w.plan_version, w.session)
+    .first<{ body: string }>();
+  const out = recap({
+    session: w.session,
+    sets,
+    plan: row ? (JSON.parse(row.body) as CompiledSession) : null,
+    names: await exerciseNames(c.env.DB),
+  });
+  return c.json({
+    id: w.id,
+    session: w.session,
+    date: new Date(w.started_at * 1000).toISOString(),
+    duration_min: Math.round(w.duration_s / 60),
+    ...out,
+  });
 });
 
 // ---- exercises: per-exercise progress, the core of "what can I lift" ---------------
