@@ -35,6 +35,16 @@ class CompileProgramTest(unittest.TestCase):
             _, mins = self.sessions[sid]
             self.assertLessEqual(mins, PROGRAM["target_duration_min"][1], f"{sid}: {mins:.1f} min")
 
+    def test_the_recap_attributes_reach_the_compiled_sessions(self):
+        # Approved Strava recap plan: the one-arm row has one dumbbell, and bodyweight may count on pull-ups and dips.
+        single = [k for s, _ in self.sessions.values() for k, e in s["ex"].items() if "db" in e]
+        self.assertEqual(single, ["A.rowing-buste-supporte~rowing-haltere-un-bras"])
+        ex = self.sessions["B"][0]["ex"]
+        self.assertEqual(ex["B.dips-lestes"].get("bw"), 1)
+        self.assertEqual(ex["B.lat-pulldown~tractions-prise-neutre"].get("bw"), 1)
+        self.assertNotIn("bw", ex["B.dips-lestes~dips-machine-a-charge-guidee"])
+        self.assertEqual({s["tv"] for s, _ in self.sessions.values()}, {1})
+
     def test_b2_leads_with_the_bulgarian_so_breathing_does_not_cap_the_load(self):
         # Owner, 2026-12-10: in the old pulldown-first superset the cardio gave out before the legs.
         session, mins = self.sessions["B"]

@@ -20,7 +20,7 @@ the "~" is the exercise it replaces) with "i" = its order in the menu. An altern
 own load settings (never loads.json), so swapping cannot touch the original's progression. A
 logged set uses the alternative's key, which already names the original.
 Load keys: inc step, w0 start weight, add 1 = added to bodyweight, ph 1 = dumbbell lift, the logged
-weight is one dumbbell (per hand).
+weight is one dumbbell (per hand). The watch ignores db, bw and the session's tv (see tonnage_attributes).
 To keep the session resource small (Connect IQ warns above 8 kB), an alternative leaves out what
 it shares with the exercise it replaces: sets, rir, the reps range / hold when unchanged, and a
 zero start weight. The watch fills them in from the key when it loads the session.
@@ -66,6 +66,14 @@ def warmup_step(raw, label, block, rest=0):
 ALT_SEP = "~"
 
 
+def tonnage_attributes(entry, raw):
+    """What only the session recap reads (backend/src/recap.ts): db 1 = one dumbbell, bw 1 = the body is lifted."""
+    if raw.get("one_dumbbell"):
+        entry["db"] = 1
+    if raw.get("bodyweight"):
+        entry["bw"] = 1
+
+
 def alternative_entry(orig_key, orig, raw, name, order):
     """Compiled entry of one alternative: the original's slot, with the alternative's own loads."""
     where = f"alternative '{raw.get('name')}' of '{name}'"
@@ -95,6 +103,7 @@ def alternative_entry(orig_key, orig, raw, name, order):
                 entry["ph"] = 1
     if raw.get("per_side", "ps" in orig):
         entry["ps"] = 1
+    tonnage_attributes(entry, raw)
     if raw.get("notes"):
         entry["no"] = raw["notes"]
     return key, entry
@@ -120,6 +129,7 @@ def exercise_entry(session_id, raw, sets, loads):
                 entry["ph"] = 1
     if raw.get("per_side"):
         entry["ps"] = 1
+    tonnage_attributes(entry, raw)
     if raw.get("notes"):
         entry["no"] = raw["notes"]
     if raw.get("side_rest_s"):
@@ -203,7 +213,8 @@ def build_session(sess, general_warmup, loads):
                     step["j"] = "abcdefgh"[j]
                 steps.append(step)
 
-    return {"id": sid, "name": sess["name"], "steps": steps, "ex": ex}
+    # tv tells the recap that this compiler writes db and bw, so that their absence means "no".
+    return {"id": sid, "name": sess["name"], "tv": 1, "steps": steps, "ex": ex}
 
 
 def estimate_s(session, raw_by_key):
