@@ -11,7 +11,7 @@
 | `watch/drawings.json` | which drawing each exercise name shows |
 | `tools/build_agenda.py` | builds a dated agenda file from the profile's week template |
 | `watch/` | Connect IQ app (Monkey C) |
-| `backend/` | Cloudflare Worker + D1: plan, workouts, session recap, agenda, run history, health, agent context API |
+| `backend/` | Cloudflare Worker + D1: plan, workouts, session and run recaps, agenda, run history, health, agent context API |
 | `cli/wtfo` | command line for the owner and their agents (stdlib Python) |
 | `backend/lab.sh` | local Worker (`wrangler dev`) seeded with the plan and today's agenda, for the simulator (`mise run lab-server`) |
 
