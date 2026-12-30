@@ -57,6 +57,43 @@ module Store {
         Application.Storage.setValue("p." + key, progressed);
     }
 
+    // What the server's copy holds of one exercise (see Loads), keys absent when nothing is stored.
+    function valuesOf(key as String) as Dictionary {
+        var out = {} as Dictionary;
+        var prefixes = ["w.", "l.", "lw.", "h.", "p."];
+        for (var i = 0; i < prefixes.size(); i++) {
+            var v = Application.Storage.getValue(prefixes[i] + key);
+            if (v != null) {
+                out[prefixes[i].substring(0, prefixes[i].length() - 1)] = v;
+            }
+        }
+        return out;
+    }
+
+    // Makes the exercise hold exactly these values.
+    function putValues(key as String, values as Dictionary) as Void {
+        var names = ["w", "l", "lw", "h", "p"];
+        for (var i = 0; i < names.size(); i++) {
+            var v = values[names[i]];
+            var at = names[i] + "." + key;
+            if (v == null) {
+                Application.Storage.deleteValue(at);
+            } else if (names[i].equals("w") || names[i].equals("lw")) {
+                Application.Storage.setValue(at, (v as Numeric).toFloat());
+            } else {
+                Application.Storage.setValue(at, v as Application.PropertyValueType);
+            }
+        }
+    }
+
+    function rotationPointer() as Number? {
+        return Application.Storage.getValue("rot") as Number?;
+    }
+
+    function setRotationPointer(n as Number) as Void {
+        Application.Storage.setValue("rot", n);
+    }
+
     function nextSession() as String {
         var i = Application.Storage.getValue("rot");
         var n = i == null ? 0 : i as Number;

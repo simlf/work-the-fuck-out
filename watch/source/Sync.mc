@@ -1,4 +1,5 @@
 import Toybox.Communications;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.WatchUi;
@@ -12,7 +13,10 @@ import Toybox.WatchUi;
 //   GET  /v1/today?date=<local date> today's agenda items
 //   GET  /v1/today/run.fit?date=...  only when that day holds a run: its workout file (RunFile.mc)
 //   POST /v1/workouts                every history record the server has not confirmed yet
-// After a saved session only the uploads run. The server ignores a repeated upload (same session,
+//   POST /v1/loads                   the copy of the working loads (Loads.mc), then
+//   GET  /v1/loads?id=...&offset=... that copy read back page by page, to compare every value
+// An app that started empty reads GET /v1/loads before all of this and takes the copy back; until then it
+// sends none. After a saved session only the uploads and the copy run. The server ignores a repeated upload (same session,
 // same start), so a record whose answer was lost on the way is simply sent again.
 const ST_IDLE = 0;
 const ST_SYNCING = 1;
@@ -26,6 +30,8 @@ const ST_BAD_REPLY = 7;
 // Test hook: when set, requests go here instead of Communications.makeWebRequest.
 var gSend as Method? = null;
 var gSync as SyncEngine? = null;
+// True from the start of a session to its saving or discard.
+var gInSession as Boolean = false;
 
 function syncEngine() as SyncEngine {
     if (gSync == null) {
@@ -42,6 +48,20 @@ function syncNow() as Void {
 // After a session was saved: upload it (and anything still waiting).
 function syncAfterSave() as Void {
     syncEngine().flush();
+}
+
+// The home screen's line about the loads, as [color, text], or null when there is nothing to say.
+function loadsLine() as Array? {
+    if (Loads.pending()) {
+        return Config.ready() ? [Graphics.COLOR_YELLOW, "Charges a recuperer"] : null;
+    }
+    var check = syncEngine().check;
+    if (check == null) {
+        return null;
+    }
+    var count = check[0].toString() + "/" + check[1].toString();
+    return check[0] == check[1] ? [Graphics.COLOR_GREEN, "Charges " + count + " ok"]
+        : [Graphics.COLOR_RED, "Charges " + count + " differentes"];
 }
 
 // One line for the home screen: how the last sync went and what is still waiting.
@@ -94,6 +114,13 @@ class SyncEngine {
     var nextIdx as Number = 0;
     // upload in progress
     var sending as Number = -1;
+    // copy of the loads
+    var full as Boolean = false;          // this run began as a full sync
+    var sentCopy as Dictionary? = null;   // being read back; null while taking the loads back
+    var copyId as Number? = null;
+    var readCopy as Dictionary = {};
+    var readOffset as Number = 0;
+    var check as Array<Number>? = null;   // [matching values, values] of the last copy read back
 
     function start() as Void {
         if (running) {
@@ -105,7 +132,16 @@ class SyncEngine {
             return;
         }
         begin();
+        full = true;
         RunFile.prune(Fmt.localDate());
+        if (Loads.pending()) {
+            takeBack();
+        } else {
+            getPlan();
+        }
+    }
+
+    function getPlan() as Void {
         call(Communications.HTTP_REQUEST_METHOD_GET, "/v1/plan", {}, method(:onPlan));
     }
 
@@ -118,13 +154,19 @@ class SyncEngine {
             return;
         }
         begin();
-        sendNext();
+        full = false;
+        if (Loads.pending()) {
+            takeBack();
+        } else {
+            sendNext();
+        }
     }
 
     function begin() as Void {
         running = true;
         failure = ST_OK;
         again = false;
+        check = null;
         status = ST_SYNCING;
         WatchUi.requestUpdate();
     }
@@ -348,7 +390,7 @@ class SyncEngine {
     function sendNext() as Void {
         var q = Store.pending();
         if (q.size() == 0) {
-            finish();
+            sendCopy();
             return;
         }
         sending = q[0];
@@ -380,5 +422,98 @@ class SyncEngine {
         }
         note(code);
         finish();
+    }
+
+    // ---- the copy of the loads ----------------------------------------------------------------
+
+    function takeBack() as Void {
+        sentCopy = null;
+        copyId = null;
+        readFrom(0);
+    }
+
+    function sendCopy() as Void {
+        var copy = Loads.pending() ? null : Loads.snapshot();
+        if (copy == null || Loads.isBlank(copy)) {
+            finish();
+            return;
+        }
+        sentCopy = copy;
+        call(Communications.HTTP_REQUEST_METHOD_POST, "/v1/loads", copy, method(:onStored));
+    }
+
+    function onStored(code as Number, data as Dictionary or String or Null) as Void {
+        trace("copy -> " + code.toString());
+        if ((code == 200 || code == 201) && data instanceof Dictionary && (data as Dictionary)["id"] instanceof Number) {
+            copyId = (data as Dictionary)["id"] as Number;
+            readFrom(0);
+            return;
+        }
+        note(code == 200 || code == 201 ? 1 : code);
+        finish();
+    }
+
+    function readFrom(offset as Number) as Void {
+        if (offset == 0) {
+            readCopy = {"x" => {}};
+        }
+        readOffset = offset;
+        var params = {"offset" => offset};
+        if (copyId != null) {
+            params["id"] = copyId;
+        }
+        call(Communications.HTTP_REQUEST_METHOD_GET, "/v1/loads", params, method(:onCopy));
+    }
+
+    function onCopy(code as Number, data as Dictionary or String or Null) as Void {
+        trace("loads -> " + code.toString());
+        if (code != 200 || !(data instanceof Dictionary) || !Loads.readable(data as Dictionary)) {
+            var stop = note(code == 200 ? 1 : code);
+            if (stop || sentCopy != null) {
+                finish();
+            } else {
+                afterTakeBack();   // the loads stay pending; the rest of the sync still runs
+            }
+            return;
+        }
+        var page = data as Dictionary;
+        var x = page["x"] as Dictionary;
+        var keys = x.keys();
+        var into = readCopy["x"] as Dictionary;
+        for (var i = 0; i < keys.size(); i++) {
+            into[keys[i]] = x[keys[i]];
+        }
+        if (page["rot"] != null) {
+            readCopy["rot"] = page["rot"];
+        }
+        if (page["id"] instanceof Number) {
+            copyId = page["id"] as Number;
+        }
+        var next = page["next"];
+        if (next instanceof Number && (next as Number) > readOffset) {
+            readFrom(next as Number);
+            return;
+        }
+        var sent = sentCopy;
+        if (sent != null) {
+            check = Loads.compare(sent, readCopy);
+            trace("loads match " + check[0].toString() + "/" + check[1].toString());
+            finish();
+            return;
+        }
+        // A session on screen holds the weights it started with and would save over what is written now.
+        if (!gInSession) {
+            Loads.restore(readCopy);
+            trace("loads taken back: " + keys.size().toString() + " exercises in the last page");
+        }
+        afterTakeBack();
+    }
+
+    function afterTakeBack() as Void {
+        if (full) {
+            getPlan();
+        } else {
+            sendNext();
+        }
     }
 }

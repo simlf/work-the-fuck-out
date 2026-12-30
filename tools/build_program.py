@@ -253,6 +253,12 @@ def write_manifest(settings):
     PROFILE_XML.write_text(f'<strings>\n    <string id="AppName">{escape(settings["app_name"])}</string>\n</strings>\n')
 
 
+def beta_id(settings):
+    """The app id of the profile's Store beta, unless this build is that beta."""
+    beta = settings.get("beta_app_id", "")
+    return "" if beta == settings["app_id"] else beta
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--profile", help="profile name (default: WTFO_PROFILE, else starter)")
@@ -295,6 +301,8 @@ module ProgramIndex {{
     const IDS = [{ids}];
     const NAMES = [{names}];
     const ROTATION = ["A", "B", "C"];
+    // The private Store beta this build can hand its server values to; "" in a build that has none, the beta included.
+    const BETA_APP_ID = "{beta_id(prof.settings)}";
 
     function res(id as String) as ResourceId? {{
 {branches}

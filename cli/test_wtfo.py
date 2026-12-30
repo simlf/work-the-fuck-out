@@ -704,7 +704,18 @@ class EndToEnd(unittest.TestCase):
         mine = [w for w in ctx["workouts"] if w["plan_version"] == plan["version"]]
         self.assertTrue(any(len(w["sets"]) == 2 and w["sets"][1]["weight"] is None for w in mine))
 
-        # the watch token reads the plan and posts workouts, nothing else
+        # 5. the copy of the loads: derived from the sessions until the watch sends one, then read back as sent
+        status, derived = watch_call("GET", "/v1/loads")
+        self.assertEqual((status, derived["id"]), (200, None))
+        # test_2's session, at 80 kg, started after the one posted above: the latest session done wins
+        self.assertEqual(derived["x"]["A.squat"]["w"], 80)
+        copy = {"rot": 1, "x": {"A.squat": {"w": 85.0, "l": [8, 7], "lw": 82.5, "p": False}}}
+        status, stored = watch_call("POST", "/v1/loads", copy)
+        self.assertEqual(status, 201)
+        status, back = watch_call("GET", f"/v1/loads?id={stored['id']}&offset=0")
+        self.assertEqual((status, back), (200, {"id": stored["id"], "rot": 1, "x": copy["x"], "next": None}))
+
+        # the watch token reads the plan and its own loads and posts what it did, nothing else
         self.assertEqual(watch_call("GET", "/v1/agenda")[0], 403)
         self.assertEqual(watch_call("GET", "/v1/plan", token="nope")[0], 401)
 

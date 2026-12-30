@@ -60,7 +60,7 @@ function workout(id: string, start: number, sets: unknown[]) {
 }
 
 beforeEach(async () => {
-  for (const t of ["sets", "workouts", "plan_sessions", "plans", "health", "agenda", "agenda_history", "runs", "limits"]) {
+  for (const t of ["load_copies", "sets", "workouts", "plan_sessions", "plans", "health", "agenda", "agenda_history", "runs", "limits"]) {
     await env.DB.prepare(`DELETE FROM ${t}`).run();
   }
 });
@@ -180,6 +180,112 @@ describe("workouts", () => {
 
   it("since must be a date", async () => {
     expect((await call("/v1/workouts?since=yesterday", { headers: AGENT })).status).toBe(400);
+  });
+});
+
+// The copy of the watch's working loads: the watch stores it and reads it back, and an
+// emptied watch with no copy yet takes what the received sessions imply by the watch's own progression rule.
+describe("loads", () => {
+  const read = async (query = "") => (await (await call(`/v1/loads${query}`, { headers: WATCH })).json()) as any;
+  const store = async (json: unknown, headers: Record<string, string> = WATCH) => call("/v1/loads", { method: "POST", headers, json });
+  const send = (id: string, start: number, sets: unknown[], extra: object = {}) =>
+    call("/v1/workouts", { method: "POST", headers: WATCH, json: { ...workout(id, start, sets), ...extra } });
+  const rounds = (k: string, w: number | undefined, reps: number[]) => reps.map((r, i) => ({ k, r, rd: i + 1, ...(w === undefined ? {} : { w }) }));
+
+  const COPY = {
+    rot: 2,
+    x: {
+      "A.tractions-lestees": { w: 10, l: [7, 7, 7], lw: 7.5, h: "+2.5 kg, repars a 5 reps", p: true },
+      "A.developpe-couche-halteres": { w: 30, l: [8, 7, 6], lw: 30, p: false },
+    },
+  };
+
+  it("keeps every copy and answers with the latest one", async () => {
+    const first = (await (await store(COPY)).json()) as { id: number };
+    const second = (await (await store({ ...COPY, rot: 0 })).json()) as { id: number };
+    expect(second.id).toBeGreaterThan(first.id);
+    expect(await read()).toEqual({ id: second.id, rot: 0, x: COPY.x, next: null });
+    expect(await read(`?id=${first.id}`)).toEqual({ id: first.id, rot: 2, x: COPY.x, next: null });
+    const rows = await env.DB.prepare("SELECT COUNT(*) AS n FROM load_copies").first<{ n: number }>();
+    expect(rows!.n).toBe(2);
+  });
+
+  it("pages a copy of every exercise of the program so each answer stays small", async () => {
+    const x: Record<string, unknown> = {};
+    for (const key of [sA, sB, sC].flatMap((s) => Object.keys(s.ex))) {
+      x[key] = { w: 102.5, l: [12, 12, 12, 12], lw: 102.5, h: "+2.5 kg, repars a 10 reps", p: true };
+    }
+    const { id } = (await (await store({ rot: 1, x })).json()) as { id: number };
+    const got: Record<string, unknown> = {};
+    let offset: number | null = 0;
+    let pages = 0;
+    while (offset !== null) {
+      const res = await call(`/v1/loads?id=${id}&offset=${offset}`, { headers: WATCH });
+      const text = await res.text();
+      expect(text.length).toBeLessThan(8000);
+      const part = JSON.parse(text);
+      Object.assign(got, part.x);
+      offset = part.next;
+      pages++;
+      // A newer copy stored meanwhile must not mix into the one being read.
+      if (pages === 1) await store(COPY);
+    }
+    expect(pages).toBeGreaterThan(1);
+    expect(got).toEqual(x);
+  });
+
+  it("stores nothing from an empty or malformed copy", async () => {
+    for (const bad of [
+      {}, { x: {} }, { rot: -1, x: COPY.x }, { x: { "A.squat": {} } }, { x: { "A.squat": { w: "80" } } },
+      { x: { "A.squat": { kg: 80 } } }, { x: { "A squat": { w: 80 } } }, { x: COPY.x, note: "?" },
+    ]) {
+      expect((await store(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await store(COPY, {})).status).toBe(401);
+    expect((await call("/v1/loads")).status).toBe(401);
+    expect((await call("/v1/loads?id=999", { headers: WATCH })).status).toBe(404);
+    expect(await read()).toEqual({ id: null, x: {}, next: null });
+  });
+
+  it("derives a copy from the sessions received while the watch has sent none", async () => {
+    const { version } = (await (await call("/v1/plan", { method: "PUT", headers: AGENT, json: PLAN })).json()) as { version: number };
+    await send("A", T0, [
+      // every planned set at the top of 5-7: the load goes up one step
+      ...rounds("A.tractions-lestees", 7.5, [7, 7, 7]),
+      // one set below the top of 6-8
+      ...rounds("A.developpe-couche-halteres", 30, [8, 8, 7]),
+      // swapped after the first round: the planned squat does not progress, the machine logs on its own
+      { k: "A.squat", r: 8, rd: 1, w: 80 },
+      { k: "A.squat~hack-squat-machine", r: 8, rd: 2, w: 120 },
+      { k: "A.squat~hack-squat-machine", r: 8, rd: 3, w: 120 },
+      // bodyweight exercise at the top of 8-12
+      ...rounds("A.releves-de-genoux-suspendu", undefined, [12, 12, 12]),
+    ], { plan_version: version });
+    expect(await read()).toEqual({
+      id: null,
+      rot: 1,
+      next: null,
+      x: {
+        "A.tractions-lestees": { w: 10, l: [7, 7, 7], lw: 7.5, h: "+2.5 kg, repars a 5 reps", p: true },
+        "A.developpe-couche-halteres": { w: 30, l: [8, 8, 7], lw: 30, p: false },
+        "A.squat": { w: 80 },
+        "A.squat~hack-squat-machine": { w: 120, l: [8, 8], lw: 120, p: false },
+        "A.releves-de-genoux-suspendu": { l: [12, 12, 12], h: "Top atteint : rends-le plus dur", p: false },
+      },
+    });
+  });
+
+  it("derives from the sessions in the order they were done, and never from one done without its loads", async () => {
+    await call("/v1/plan", { method: "PUT", headers: AGENT, json: PLAN });
+    // The later session arrives first, as when the watch uploads an old one late.
+    await send("B", T0 + 2 * DAY, []);
+    await send("A", T0 + 7 * DAY, rounds("A.developpe-couche-halteres", 32, [6, 6, 6]));
+    await send("A", T0, rounds("A.developpe-couche-halteres", 30, [8, 8, 8]));
+    await send("C", T0 + 9 * DAY, rounds("A.developpe-couche-halteres", 14, [8, 8, 8]), { loads_pending: true });
+    const got = await read();
+    expect(got.x["A.developpe-couche-halteres"]).toEqual({ w: 32, l: [6, 6, 6], lw: 32, p: false });
+    expect(got.rot).toBe(1);
+    expect((await send("A", T0 + 10 * DAY, [], { loads_pending: "yes" })).status).toBe(400);
   });
 });
 

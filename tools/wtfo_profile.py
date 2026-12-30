@@ -46,6 +46,8 @@ class Profile:
             raise ProfileError(f"{self.dir / 'settings.json'}: missing {', '.join(missing)}")
         if not APP_ID_RE.match(str(self.settings["app_id"])):
             raise ProfileError("app_id must be 32 lowercase hex characters")
+        if "beta_app_id" in self.settings and not APP_ID_RE.match(str(self.settings["beta_app_id"])):
+            raise ProfileError("beta_app_id must be 32 lowercase hex characters")
         if self.settings["signing_key"].get("source") not in ("generate", "sops"):
             raise ProfileError("signing_key.source must be 'generate' or 'sops'")
         try:

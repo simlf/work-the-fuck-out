@@ -16,6 +16,7 @@ function setUpStore() as Void {
     gAppWorkouts = null;
     gExit = null;
     gRunFocus = null;
+    gInSession = false;
 }
 
 (:testhelper)

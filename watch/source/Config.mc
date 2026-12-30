@@ -8,6 +8,7 @@ var gConfigOverride as Dictionary? = null;
 var gBuiltInOverride as Dictionary? = null;
 
 // Connect IQ app settings (resources/settings/settings.xml): where the server is and how to reach it.
+// A beta build has no built-in values: it uses those the cable-installed app handed over (Handoff).
 // Empty server URL or watch token = no synchronisation, the watch keeps running its built-in program.
 // Tokens are only ever read here and put in request headers: never logged, never shown on screen.
 module Config {
@@ -35,6 +36,15 @@ module Config {
     // The value used when the saved setting is empty: an app whose settings were saved empty by an earlier install
     // still syncs with the built-in value of this build.
     function builtIn(key as String) as String {
+        var handed = Application.Storage.getValue("cfg");
+        if (handed instanceof Dictionary && (handed as Dictionary)[key] instanceof String) {
+            return (handed as Dictionary)[key] as String;
+        }
+        return compiled(key);
+    }
+
+    // The value compiled into this build, "" when it has none.
+    function compiled(key as String) as String {
         var b = gBuiltInOverride;
         if (b != null && b.hasKey(key)) {
             return b[key] as String;

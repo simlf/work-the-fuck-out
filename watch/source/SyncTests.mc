@@ -13,6 +13,7 @@ class FakeNet {
     var sent as Array<Dictionary> = [] as Array<Dictionary>;
     var inbox as Array<Array> = [] as Array<Array>;
     var everything as Number? = null;      // answer every request with this code (network down, access refused...)
+    var copy as Dictionary? = null;        // /v1/loads without a route: keeps what was sent and gives it back
 
     function initialize() {
     }
@@ -30,6 +31,17 @@ class FakeNet {
             return;
         }
         var r = routes[verb + " " + path];
+        if (r == null && path.equals("/v1/loads")) {
+            if (verb.equals("POST")) {
+                copy = params as Dictionary;
+                inbox.add([cb, 201, {"id" => 1}]);
+            } else {
+                var kept = copy;
+                inbox.add([cb, 200, {"id" => kept == null ? null : 1, "rot" => kept == null ? null : kept["rot"],
+                                     "x" => kept == null ? {} : kept["x"], "next" => null}]);
+            }
+            return;
+        }
         if (r == null) {
             inbox.add([cb, 404, null]);
             return;
@@ -289,7 +301,7 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
     // the plan is now the server's
     Test.assertEqual(Program.version(), 7);
     assertList(Program.ids(), ["A", "B"]);
@@ -405,7 +417,7 @@ function testAHalfDownloadedPlanIsDroppedAndTheRestStillRuns(logger as Test.Logg
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
     Test.assert(Program.version() == null);                              // still the built-in program
     Test.assert(Application.Storage.getValue("ps.8.A.m") == null);       // nothing half-installed left
     Test.assert(Application.Storage.getValue("pg") == null);
@@ -510,7 +522,7 @@ function testSavingASessionUploadsIt(logger as Test.Logger) as Boolean {
     logReps(w, "A.squat", [8, 7]);
     w.finish(true);
     net.pump();
-    assertList(net.paths(), ["POST /v1/workouts"]);
+    assertList(net.paths(), ["POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
     var body = net.sent[0]["params"] as Dictionary;
     Test.assertEqual(body["id"], "A");
     Test.assertEqual(body["start"], w.startEpoch);
@@ -550,7 +562,7 @@ function testAFailedUploadIsKeptAndRetried(logger as Test.Logger) as Boolean {
     net.sent = [] as Array<Dictionary>;
     syncAfterSave();
     net.pump();
-    Test.assertEqual(net.sent.size(), 2);
+    assertList(net.paths(), ["POST /v1/workouts", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
     Test.assertEqual((net.sent[0]["params"] as Dictionary)["id"], "A");
     Test.assertEqual((net.sent[1]["params"] as Dictionary)["id"], "B");
     Test.assertEqual(Store.pending().size(), 0);              // a duplicate (200) counts as delivered
@@ -570,7 +582,7 @@ function testARecordTheServerRefusesDoesNotBlockTheOthers(logger as Test.Logger)
     onlineWith(net);
     syncAfterSave();
     net.pump();
-    Test.assertEqual(net.sent.size(), 2);
+    assertList(net.paths(), ["POST /v1/workouts", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
     Test.assertEqual(Store.pending().size(), 0);
     Test.assert(Store.getHistory(0) != null);                 // still on the watch
     Test.assertEqual(syncEngine().status, ST_ERROR);
