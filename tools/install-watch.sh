@@ -19,6 +19,10 @@ REMOTE=/GARMIN/Apps/$PRG
 LOCAL=build/muscu.prg
 fail() { echo "error: $1" >&2; shift; for line in "$@"; do echo "  $line" >&2; done; exit 1; }
 
+# tools/ciq.sh signs with WTFO_KEY when it is set, and the screenshot steps in docs/development.md export the throwaway test key.
+[ "$ONLY_CHECK" = 1 ] || [ -z "${WTFO_KEY:-}" ] || fail "WTFO_KEY is set to $WTFO_KEY; an install signs with the profile's own key, .keys/$NAME.der." \
+  "Run: unset WTFO_KEY   (then run this again)"
+
 command -v mtp-rs >/dev/null 2>&1 || fail "mtp-rs is not installed." "Run: mise install   (mise.toml installs a prebuilt mtp-rs release)"
 
 # Garmin Express and Garmin Connect hold the USB connection to the watch; MTP cannot open it while they run.
@@ -56,12 +60,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# A key generated for this run can never match an app already on the watch: replacing that file would make the watch
-# drop its saved weights and history. Refuse unless the person removed the file on purpose.
-if [ "$had_key" = 0 ] && [ "$(python3 tools/wtfo_profile.py get signing_key.source)" = generate ] && echo "$listing" | grep -q "$PRG"; then
-  fail "$REMOTE is already on the watch, and profile $NAME has no signing key here yet." \
-    "A freshly generated key would replace it with a different app and the watch would drop its saved weights and history." \
-    "Use the checkout and profile that installed it, or remove $PRG from the watch first if you mean to replace it."
+# A key that has signed no install yet cannot match an app already on the watch: replacing that app would make the watch drop
+# its saved weights and history. The key file alone proves nothing, since `mise run setup` generates it in a new checkout.
+KEY_STATE=$(tools/make-key.sh --state)
+if [ "$KEY_STATE" = new ] && [ "${WTFO_ACCEPT_NEW_KEY:-0}" != 1 ]; then
+  held=$(python3 tools/watch_store.py traces "$STEM") || exit 1
+  [ -z "$held" ] || fail "$APP_NAME is already on the watch, and no signing key of profile $NAME in this checkout was used to install it." \
+    "On the watch: $(echo $held)" \
+    "A new key would replace it with a different app and the watch would drop its saved weights and history." \
+    "To keep them, copy the key that signed it (your backup, or $KEY of the checkout that installed it) to $KEY, then run this again." \
+    "To replace the app and lose them: WTFO_ACCEPT_NEW_KEY=1 mise run watch:install"
 fi
 
 # The tracked watch keeps empty defaults; the private copy with the values is built under build/ (git-ignored).
@@ -75,6 +83,8 @@ SIZE=$(wc -c < "$LOCAL" | tr -d ' ')
 COPY=$(python3 tools/watch_store.py save "$STEM") || fail "the app's saved data could not be copied, so nothing was pushed."
 if [ -n "$COPY" ]; then echo "Copied the app's saved data to $COPY"; else echo "The watch holds no saved data of $APP_NAME yet."; fi
 
+# Before the push, not after: a push cut short can leave the app's file there, and the next run must not take it for another key's.
+tools/make-key.sh --installed
 echo "Pushing $LOCAL ($SIZE bytes) to $REMOTE ..."
 mtp-rs put --replace --verify "$LOCAL" "$REMOTE"
 

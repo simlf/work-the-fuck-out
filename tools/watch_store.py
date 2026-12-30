@@ -5,6 +5,8 @@
                                                     (prints nothing when the watch holds no store for it)
   python3 tools/watch_store.py check NAME [FOLDER]  compare the watch with the copy in FOLDER (default: the newest one);
                                                     exit 1 when the store is missing or smaller, 2 when it cannot be read
+  python3 tools/watch_store.py traces NAME          print every file the watch shows for NAME.prg: the app, its saved data, its
+                                                    settings (prints nothing when it shows none)
 
 Copies go to ~/.local/share/wtfo/watch-data/NAME/ (WTFO_WATCH_DATA names another folder), never inside this checkout:
 they hold one person's training data, and a checkout can be deleted with everything in it. No tool deletes them.
@@ -69,6 +71,20 @@ def store_on_watch(name):
     return files
 
 
+def traces(name):
+    """Paths of the files the watch shows for NAME.prg. A Forerunner 965 stops showing the .prg once it has loaded the app,
+    so an installed app is often known only by what it saved."""
+    def of_app(folder, entries):
+        return [f"{folder}/{entry}" for kind, entry, _ in entries if kind == "FILE" and os.path.splitext(entry)[0].lower() == name]
+
+    apps = listing(APPS)
+    found = of_app(APPS, apps)
+    for kind, entry, _ in apps:
+        if kind == "DIR" and entry.upper() in ("DATA", "SETTINGS"):
+            found += of_app(f"{APPS}/{entry}", listing(f"{APPS}/{entry}"))
+    return found
+
+
 def save(name):
     """Copy the store into a new dated folder and return it; None when the watch holds no store."""
     files = store_on_watch(name)
@@ -124,6 +140,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("save").add_argument("name")
+    commands.add_parser("traces").add_argument("name")
     checker = commands.add_parser("check")
     checker.add_argument("name")
     checker.add_argument("folder", nargs="?", type=Path)
@@ -133,6 +150,9 @@ def main(argv):
             folder = save(args.name)
             if folder:
                 print(folder)
+            return 0
+        if args.command == "traces":
+            print("\n".join(traces(args.name)))
             return 0
         copy = args.folder or newest_copy(args.name)
         print(check(args.name, copy) if copy else f"No earlier copy of {args.name}'s saved data to compare the watch with.")
