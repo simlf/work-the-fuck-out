@@ -877,7 +877,7 @@ class WorkoutView extends WatchUi.View {
         if ((st["t"] as String).equals("w") && drawing.use(st["n"] as String)) {
             // A number font has no letters: the side goes in the hint line.
             drawWarmup(dc, st, Fmt.mmss(remainingS()), Graphics.FONT_NUMBER_MILD, Graphics.COLOR_GREEN,
-                       st.hasKey("ps") ? "/cote - START stop" : "START stop");
+                       st.hasKey("ps") ? "/cote - START" : "START stop");
             return;
         }
         var name = (st["t"] as String).equals("s") ? w.exOf(st)["n"] as String : st["n"] as String;
@@ -893,9 +893,7 @@ class WorkoutView extends WatchUi.View {
                         color as Graphics.ColorType, hint as String) as Void {
         var cx = dc.getWidth() / 2;
         var top = 22 + dc.getFontHeight(Graphics.FONT_XTINY);
-        var name = Fmt.wrap(dc, st["n"] as String, Graphics.FONT_TINY, dc.getWidth() * 3 / 4);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, top, Graphics.FONT_TINY, name, Graphics.TEXT_JUSTIFY_CENTER);
+        var nameBottom = drawName(dc, st["n"] as String, top, dc.getWidth() * 3 / 4);
 
         var footerTop = dc.getHeight() - 45 - dc.getFontHeight(Graphics.FONT_XTINY);
         var amountTop = footerTop - dc.getFontHeight(font);
@@ -907,7 +905,7 @@ class WorkoutView extends WatchUi.View {
         var slash = lbl.find("/");
         footer(dc, slash == null ? hint : lbl.substring(slash - 1, lbl.length()) + " - " + hint);
 
-        drawing.draw(dc, top + dc.getTextDimensions(name, Graphics.FONT_TINY)[1], amountTop);
+        drawing.draw(dc, nameBottom, amountTop);
     }
 
     function drawDone(dc as Graphics.Dc) as Void {

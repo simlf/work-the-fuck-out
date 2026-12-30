@@ -47,6 +47,22 @@ class Drawing {
     }
 }
 
+// An exercise name above its drawing, smaller when it would take more than two lines, so the drawing keeps its
+// room. Returns where it ends.
+function drawName(dc as Graphics.Dc, name as String, top as Number, maxW as Number) as Number {
+    var font = Graphics.FONT_TINY;
+    var text = Fmt.wrap(dc, name, font, maxW);
+    var height = dc.getTextDimensions(text, font)[1];
+    if (height > 2 * dc.getFontHeight(font)) {
+        font = Graphics.FONT_XTINY;
+        text = Fmt.wrap(dc, name, font, maxW);
+        height = dc.getTextDimensions(text, font)[1];
+    }
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(dc.getWidth() / 2, top, font, text, Graphics.TEXT_JUSTIFY_CENTER);
+    return top + height;
+}
+
 // "Voir le mouvement": one exercise of the workout underneath, drawn with its load and reps in large type, and
 // on a rest with the ring and the countdown. The workout's own clock keeps running through it.
 class MovementView extends WatchUi.View {
@@ -97,19 +113,22 @@ class MovementView extends WatchUi.View {
         }
         var cx = dc.getWidth() / 2;
         var name = host.stepName(at);
-        var title = Fmt.wrap(dc, name, Graphics.FONT_TINY, dc.getWidth() * 2 / 3);
-        var titleTop = 32;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, titleTop, Graphics.FONT_TINY, title, Graphics.TEXT_JUSTIFY_CENTER);
+        // The screen is round: the first and last lines sit far enough from its edge not to be cut.
+        var nameBottom = drawName(dc, name, 40, dc.getWidth() * 5 / 8);
 
-        var bottomFont = resting ? Graphics.FONT_LARGE : Graphics.FONT_XTINY;
-        var bottomTop = dc.getHeight() - 22 - dc.getFontHeight(bottomFont);
+        var bottomFont = resting ? Graphics.FONT_MEDIUM : Graphics.FONT_XTINY;
+        var bottomTop = dc.getHeight() - (resting ? 45 : 22) - dc.getFontHeight(bottomFont);
         dc.setColor(resting ? Graphics.COLOR_BLUE : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, bottomTop, bottomFont, resting ? "REPOS " + Fmt.mmss(host.remainingS()) : "BACK retour",
                     Graphics.TEXT_JUSTIFY_CENTER);
 
         var maxW = dc.getWidth() * 3 / 4;
         var load = host.loadLine(at);
+        // "poids ?" wraps as one word.
+        var question = load.find(" ?");
+        if (question != null) {
+            load = load.substring(0, question) + "\u00A0?";
+        }
         var font = dc.getTextWidthInPixels(load, Graphics.FONT_LARGE) <= maxW ? Graphics.FONT_LARGE : Graphics.FONT_SMALL;
         var text = Fmt.wrap(dc, load, font, maxW);
         var loadTop = bottomTop - dc.getTextDimensions(text, font)[1];
@@ -118,7 +137,7 @@ class MovementView extends WatchUi.View {
         dc.drawText(cx, loadTop, font, text, Graphics.TEXT_JUSTIFY_CENTER);
 
         if (drawing.use(name)) {
-            drawing.draw(dc, titleTop + dc.getTextDimensions(title, Graphics.FONT_TINY)[1], loadTop);
+            drawing.draw(dc, nameBottom, loadTop);
         }
     }
 }
