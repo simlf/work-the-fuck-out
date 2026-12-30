@@ -69,7 +69,7 @@ mise run profile                 # show the active profile
 | [docs/development.md](docs/development.md) | layout, build, test suites, CI |
 | [docs/cli.md](docs/cli.md) | the `wtfo` CLI and its configuration |
 | [docs/agenda-and-limits.md](docs/agenda-and-limits.md) | dated agenda, foundation and bonus items, endurance plan, safety limits |
-| [docs/run-history.md](docs/run-history.md) | what was actually done, matched to the plan; the recap of a strength session |
+| [docs/run-history.md](docs/run-history.md) | what was actually done, matched to the plan; the recap of a strength session or a planned run |
 | [docs/watch.md](docs/watch.md) | swapping an exercise, warm-up sets, installing on the watch |
 | [docs/watch-sync.md](docs/watch-sync.md) | how the watch follows the server's plan and keeps a copy of its loads there |
 | [docs/run-your-own.md](docs/run-your-own.md) | deploy the Worker for yourself |

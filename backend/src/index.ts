@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { workoutFile, type RunItem } from "./fit";
 import { BadLoads, deriveLoads, page, parseLoads, type DoneSession, type Entry, type Loads } from "./loads";
 import { recap, type CompiledSession } from "./recap";
+import { runRecap, type Lap } from "./run-recap";
 
 export interface Env {
   DB: D1Database;
@@ -621,7 +622,7 @@ function isFoundation(item: StoredItem): boolean {
 }
 
 function parseRun(v: Record<string, unknown>, field: string, fallbackId: string) {
-  onlyKeys(v, ["kind", "id", "type", "name", "duration_min", "distance_m", "max_distance_m", "target", "steps", "note", "required"], field);
+  onlyKeys(v, ["kind", "id", "type", "name", "duration_min", "distance_m", "max_distance_m", "target", "steps", "note", "required", "recap"], field);
   if (!(RUN_TYPES as readonly string[]).includes(v.type as string)) throw new BadRequest(`${field}.type must be one of ${RUN_TYPES.join(", ")}`);
   const hasSteps = v.steps !== undefined;
   const item: Record<string, unknown> = {
@@ -647,6 +648,8 @@ function parseRun(v: Record<string, unknown>, field: string, fallbackId: string)
   }
   if (v.note !== undefined) item.note = str(v.note, `${field}.note`, 500);
   item.required = parseRequired(v, field);
+  // false: this run is never written up. A string: published as the name of the target pace.
+  if (v.recap !== undefined) item.recap = v.recap === false ? false : str(v.recap, `${field}.recap`, 40);
   return item;
 }
 
@@ -963,6 +966,7 @@ type RunIn = {
   source: string;
   garmin_activity_id: string | null;
   note: string | null;
+  laps: Lap[] | null;
 } & RunFacts;
 
 // Facts a training platform adds to a run. The two zone arrays are stored as JSON text.
@@ -985,9 +989,20 @@ function intArray(v: unknown, field: string, min: number, max: number): number[]
   return v.map((x, i) => int(x, `${field}[${i}]`, min, max));
 }
 
+const MAX_LAPS = 500;
+
+function parseLaps(v: unknown): Lap[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > MAX_LAPS) throw new BadRequest(`laps must be a list of 1..${MAX_LAPS} laps`);
+  return v.map((l, i) => {
+    if (!isObject(l)) throw new BadRequest(`laps[${i}] must be an object`);
+    onlyKeys(l, ["duration_s", "distance_m"], `laps[${i}]`);
+    return { duration_s: num(l.duration_s, `laps[${i}].duration_s`, 0, 86400), distance_m: num(l.distance_m, `laps[${i}].distance_m`, 0, 200000) };
+  });
+}
+
 const RUN_KEYS = [
   "date", "start_time", "started_at", "kind", "modality", "duration_s", "distance_m", "avg_hr", "max_hr",
-  "avg_pace_s_per_km", "source", "garmin_activity_id", "note", ...FACT_COLS,
+  "avg_pace_s_per_km", "source", "garmin_activity_id", "note", "laps", ...FACT_COLS,
 ];
 
 // Strict: unknown keys and out-of-range values are rejected, never clamped.
@@ -1024,6 +1039,7 @@ function parseRunIn(b: Record<string, unknown>, role: Role): RunIn {
     throw new BadRequest("modality is only for cardio");
   }
   if (kind === "cardio" && b.avg_pace_s_per_km !== undefined) throw new BadRequest("avg_pace_s_per_km is only for runs");
+  if (kind === "cardio" && b.laps !== undefined) throw new BadRequest("laps is only for runs");
 
   const duration = int(b.duration_s, "duration_s", 1, 86400);
   const avgHr = optional(b.avg_hr, (x) => int(x, "avg_hr", 30, 250));
@@ -1062,6 +1078,7 @@ function parseRunIn(b: Record<string, unknown>, role: Role): RunIn {
     source,
     garmin_activity_id: garmin,
     note: optional(b.note, (x) => str(x, "note", 500)),
+    laps: optional(b.laps, parseLaps),
     training_load: optional(b.training_load, (x) => int(x, "training_load", 0, 2000)),
     hr_zone_s: zoneS,
     hr_zone_bpm: zoneBpm,
@@ -1109,9 +1126,13 @@ const factValue = (r: RunIn, k: (typeof FACT_COLS)[number]) => {
   return Array.isArray(v) ? JSON.stringify(v) : v;
 };
 
-// A repeat of a known activity never changes a stored value; it only fills the facts still empty, so a later job can
-// backfill runs recorded before these columns existed. Returns the row as stored afterwards.
+const lapsValue = (r: RunIn) => r.laps && JSON.stringify(r.laps);
+
+// A repeat of a known activity never changes a stored value; it only fills the facts and laps still empty, so a later
+// job can backfill runs recorded before these columns existed. Returns the row as stored afterwards.
 async function fillEmptyFacts(db: D1Database, known: RunRow, r: RunIn): Promise<RunRow> {
+  // Laps are not part of RunRow: they stay out of the run lists an agent reads.
+  if (r.laps) await db.prepare("UPDATE runs SET laps = COALESCE(laps, ?) WHERE id = ?").bind(lapsValue(r), known.id).run();
   const cols = FACT_COLS.filter((k) => known[k] === null && r[k] !== null);
   if (cols.length === 0) return known;
   await db
@@ -1236,7 +1257,8 @@ async function findRun(db: D1Database, r: RunIn): Promise<RunRow | null> {
 }
 
 // Idempotent: the same garmin_activity_id, or the same date + start_time + kind, is the same activity; the first
-// record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts are filled.
+// record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts and laps
+// are filled.
 app.post("/v1/runs", ANY, async (c) => {
   const r = parseRunIn(await body(c), c.get("role"));
   const db = c.env.DB;
@@ -1245,11 +1267,11 @@ app.post("/v1/runs", ANY, async (c) => {
 
   const inserted = await db
     .prepare(
-      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, received_at, ${FACT_COLS.join(", ")})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${FACT_COLS.map(() => "?").join(", ")})
+      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, laps, received_at, ${FACT_COLS.join(", ")})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${FACT_COLS.map(() => "?").join(", ")})
        ON CONFLICT DO NOTHING RETURNING id`,
     )
-    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, nowIso(), ...FACT_COLS.map((k) => factValue(r, k)))
+    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, lapsValue(r), nowIso(), ...FACT_COLS.map((k) => factValue(r, k)))
     .first<{ id: number }>();
   if (!inserted) {
     // lost a race with the same activity
@@ -1277,6 +1299,33 @@ app.get("/v1/runs", AGENT, async (c) => {
   if (to < from) throw new BadRequest("to must not be before from");
   if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 366 * 86400_000) throw new BadRequest("range is limited to 366 days");
   return c.json({ from, to, runs: (await runsBetween(c.env.DB, from, to)).map(runOut) });
+});
+
+// What to publish about one planned run, or why nothing is to be written. The fields handed to runRecap are picked
+// one by one: the item's name and note hold private words and must not reach the text.
+app.get("/v1/runs/:id/recap", AGENT, async (c) => {
+  const run = await c.env.DB.prepare("SELECT id, date, kind, duration_s, distance_m, agenda_item_id, laps FROM runs WHERE id = ?")
+    .bind(Number(c.req.param("id")))
+    .first<Pick<RunRow, "id" | "date" | "kind" | "duration_s" | "distance_m" | "agenda_item_id"> & { laps: string | null }>();
+  if (!run) return c.json({ error: "unknown run" }, 404);
+  const answer = (out: object) => c.json({ id: run.id, date: run.date, ...out });
+  if (run.kind !== "run") return answer({ reason: "only runs have a recap" });
+  const rows = await agendaRows(c.env.DB, run.date, run.date);
+  const item = rows.map((r) => r.item).find((i) => i.kind === "run" && i.id === run.agenda_item_id);
+  if (!item) return answer({ reason: "no planned session for this run" });
+  if (item.recap === false) return answer({ reason: "the recap is turned off for this session" });
+  const planned = item as RunItem & { type: string; recap?: string };
+  return answer(
+    runRecap({
+      type: planned.type,
+      duration_min: planned.duration_min,
+      distance_m: planned.distance_m,
+      pace_s_per_km: planned.target?.pace_s_per_km,
+      steps: planned.steps,
+      words: planned.recap,
+      done: { duration_s: run.duration_s, distance_m: run.distance_m, laps: run.laps === null ? null : (JSON.parse(run.laps) as Lap[]) },
+    }),
+  );
 });
 
 // ---- per-day done summary (context): agenda items vs what was done, strength included ----

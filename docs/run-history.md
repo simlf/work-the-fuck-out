@@ -17,11 +17,13 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
   `hr_zone_bpm` (that day's upper bound of each zone in bpm, not decreasing), both arrays of 3..10 integers
   (seconds 0..86400 adding up to at most `duration_s`, bpm 30..250) and, when both are sent, of the same length;
   `rpe` (rated effort, 1..10), `feel` (1 best .. 5 worst), `elevation_gain_m` (0..10000), `avg_cadence_spm`
-  (30..300). All are `null` when never sent. Returns 201 with the stored record, `planned` and `agenda_item_id`.
+  (30..300). All are `null` when never sent. A run also takes `laps`: 1..500 of
+  `{"duration_s": 0..86400, "distance_m": 0..200000}`, both required, in the order run. They are stored for the
+  [recap](#recap-of-a-planned-run) and listed nowhere. Returns 201 with the stored record, `planned` and `agenda_item_id`.
 - Idempotent: the same `garmin_activity_id`, or the same `date` + `start_time` + `kind`, is the same
   activity. A repeat returns 200 with `duplicate: true` and the first record; no stored value is overwritten.
-  The one exception is the run facts above: a repeat fills those still `null` and leaves the others, so a daily
-  job can backfill runs recorded before the facts existed.
+  The exception is the run facts above and `laps`: a repeat fills those still `null` and leaves the others, so a
+  daily job can backfill runs recorded before they existed.
 - `GET /v1/runs?from=YYYY-MM-DD&to=YYYY-MM-DD` (agent token only; local dates, inclusive; default the last
   28 days; at most 366 days), newest first, run facts included.
 
@@ -70,3 +72,35 @@ Tonnage counts the logged working sets, as weight times reps:
 How each exercise counts comes from the plan version the watch ran. When that does not say (no plan version on the upload, an exercise the plan does not have, a per-hand per-side exercise in a plan pushed before these attributes existed, or a loaded exercise logged with its weight never set, which the watch sends as 0; added load at 0, such as dips without a belt, counts 0 and keeps the total), `tonnage_kg` is `null` and neither the title nor the description gives a total. Push the plan again after updating so that new sessions have them.
 
 Bodyweight is not counted.
+
+## Recap of a planned run
+
+`GET /v1/runs/:id/recap` (agent token only; `id` as listed by `GET /v1/runs`) answers what to publish about one
+recorded run: `id`, `date`, and either `title` and `description`, or `reason`, why nothing is to be written. It only
+reads; nothing is sent anywhere.
+
+```json
+{"id": 12, "date": "2026-11-10", "title": "Fractionné · 6 × 3 min",
+ "description": "Objectif : 6 × 3 min à allure semi (4:40 à 4:50/km), récup 2 min\nCouru : 6 × 3 min à 4:45/km en moyenne\n\nSéance prévue avec WTFO : github.com/simlf/work-the-fuck-out"}
+```
+
+The text is built from the planned session's type, steps, duration or distance, target pace and `recap` words. The
+session's `name` and `note` are private and never read into it, and nothing about heart rate is written.
+
+- **Title:** the type, then the main block when there is only one. Warm-up and cool-down are not written.
+- **Objectif:** each block with its target pace and recovery. A run without steps gives its planned duration or
+  distance, with `sans forcer` on an easy, z2, long, recovery or free run that has no target pace.
+- **The `recap` words** (see [agenda-and-limits.md](agenda-and-limits.md)) name the target pace. With blocks at
+  different paces they are left out, since nothing says which pace they name.
+- **Couru:** the number of efforts found in `laps` and their average pace (total distance over total time), per
+  block. Each lap is tried as the first effort, so the warm-up need not have run its length; from there the laps are
+  read in the order of the plan's steps, several laps at about the same pace (within 20 %) adding up to one step. The
+  reading with the most efforts is kept, then the fastest. An effort counts from 90 % to 110 % of its planned duration
+  or distance. With fewer efforts than planned, a single-block title says how many were run. No `Couru` line is written
+  when what is read as a recovery reaches 90 % of its planned length without being at least 10 % slower than the
+  efforts it follows, as when the laps are read out of place or are the auto-laps of a run done without the workout.
+- **No effort found** (a run without steps, no laps, or laps that do not fit): the objective alone when the run is
+  within a quarter of the planned duration or distance, otherwise nothing. Steps given partly by time and partly by
+  distance, with neither `duration_min` nor `distance_m`, have no total: the run must then reach three quarters of
+  both parts.
+- **Nothing** for cardio, an unplanned run (such as a second run on a one-run day) or an item with `recap: false`.

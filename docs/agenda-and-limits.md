@@ -8,7 +8,9 @@ up to 10 items of three kinds:
 - `run`: `type` (z2, easy, tempo, interval, long, recovery, free), `duration_min` or `distance_m`,
   optional `target` (`zone` 1..5, `hr_bpm`, `pace_s_per_km`), interval `steps` and `max_distance_m`
   (1..100000: a ceiling on a run planned by duration or steps, for example 7 km while the feet adapt to
-  sandals; rejected next to `distance_m`) and `required` (default false, see "Foundation and bonus" below).
+  sandals; rejected next to `distance_m`), `required` (default false, see "Foundation and bonus" below) and
+  `recap`, which governs the [recap of the run](run-history.md#recap-of-a-planned-run): `false` writes nothing;
+  a string (max 40 chars, for example `allure semi`) is **published** as the name of the target pace.
 - `cardio`: any other planned session: other cardio (for example when the legs are tired after heavy
   squats), and non-cardio bonus sessions told apart by `modality`.
   `modality` (swim, skierg, bike, indoor-bike, elliptical, stairs, rower, yoga, mobility, class, other; `yoga`

@@ -10,7 +10,7 @@ Personal settings live in a profile under `profiles/` (`WTFO_PROFILE`, default `
 - `docs/development.md`: repository layout, build, test suites, CI.
 - `docs/cli.md`: the `wtfo` CLI (`context`, `plan push`, `agenda`, `run add`, `limits`) and its configuration.
 - `docs/agenda-and-limits.md`: dated agenda, foundation and bonus items, endurance plan, safety limits.
-- `docs/run-history.md`: recorded runs matched to the plan, and the recap of a strength session.
+- `docs/run-history.md`: recorded runs matched to the plan, and the recaps of a strength session and a planned run.
 - `docs/watch.md`: exercise swaps, exercise drawings (adding one: `art/README.md`), warm-up sets, installing on the watch.
 - `docs/watch-sync.md`: how the watch follows the server's plan.
 - `docs/run-your-own.md`: deploy the Worker.
