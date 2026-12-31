@@ -135,6 +135,28 @@ function serverWithPlan(version as Number) as FakeNet {
     return net;
 }
 
+// A server whose agenda says "next", worked out from the sessions it has received, as the Worker does.
+(:testhelper)
+class RotationNet extends FakeNet {
+    var last as String;
+
+    function initialize(lastReceived as String) {
+        FakeNet.initialize();
+        last = lastReceived;
+        routes["POST /v1/workouts"] = [201, {"id" => 1, "duplicate" => false}];
+    }
+
+    function send(url as String, params as Object?, options as Dictionary, cb as Method) as Void {
+        var next = {"A" => "B", "B" => "C", "C" => "A"};
+        routes["GET /v1/today"] = [200, {"date" => Fmt.localDate(), "plan_version" => null, "updated_at" => null,
+            "items" => [{"kind" => "strength", "ref" => "next", "session" => next[last], "name" => null}]}];
+        FakeNet.send(url, params, options, cb);
+        if (options[:method] == Communications.HTTP_REQUEST_METHOD_POST && url.find("/v1/workouts") != null) {
+            last = (params as Dictionary)["id"] as String;
+        }
+    }
+}
+
 (:testhelper)
 function doneSession(id as String) as Void {
     var w = new Workout(id);
@@ -301,7 +323,7 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "POST /v1/workouts", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/loads", "GET /v1/loads"]);
     // the plan is now the server's
     Test.assertEqual(Program.version(), 7);
     assertList(Program.ids(), ["A", "B"]);
@@ -310,13 +332,13 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     Test.assertEqual(new Workout("B").steps.size(), 48);
     // today's agenda
     var date = Fmt.localDate();
-    Test.assertEqual(net.sent[3]["params"]["date"], date);
+    Test.assertEqual(net.sent[4]["params"]["date"], date);
     var items = Today.items(date) as Array<Dictionary>;
     Test.assertEqual(items.size(), 2);
     Test.assertEqual(Today.session(items), "B");
     Test.assertEqual(sessionToDo(), "B");
     // the saved session went up, with the body the server expects
-    var body = net.sent[5]["params"] as Dictionary;
+    var body = net.sent[3]["params"] as Dictionary;
     Test.assertEqual(body["id"], "A");
     Test.assertEqual((body["sets"] as Array).size(), 2);
     Test.assertEqual(Store.pending().size(), 0);
@@ -332,6 +354,47 @@ function testFullSyncInstallsThePlanShowsTodayAndUploads(logger as Test.Logger) 
     Test.assertEqual(syncLabel(), "synchro ok - plan 7");
     Test.assertEqual(Store.getWeight("A.squat", 0.0), 82.5);
     offline();
+    return true;
+}
+
+// Intent (WOTF-103): the sync that uploads a session saved earlier offers the one that follows it.
+(:test)
+function testTheSyncThatUploadsASessionOffersTheOneThatFollows(logger as Test.Logger) as Boolean {
+    setUpStore();
+    doneSession("A");                        // saved offline: the server's last session is still C
+    var net = new RotationNet("C");
+    onlineWith(net);
+    syncNow();
+    net.pump();
+    Test.assertEqual(Store.pending().size(), 0);
+    Test.assertEqual(Today.session(Today.items(Fmt.localDate())), "B");
+    Test.assertEqual(sessionToDo(), "B");
+    offline();
+    return true;
+}
+
+// Intent (WOTF-103): with the uploads first, a record that does not go through still leaves the day's agenda
+// refreshed, and the copy of the loads does not go up ahead of it.
+(:test)
+function testAFailedUploadStillRefreshesTodaysAgenda(logger as Test.Logger) as Boolean {
+    var codes = [500, -300];                 // the server fails, the request times out
+    var status = [ST_ERROR, ST_OFFLINE];
+    for (var i = 0; i < codes.size(); i++) {
+        setUpStore();
+        doneSession("A");
+        var net = serverWithPlan(7);
+        net.routes["GET /v1/plan"] = [404, null];
+        net.routes["POST /v1/workouts"] = [codes[i], null];
+        onlineWith(net);
+        syncNow();
+        net.pump();
+        assertList(net.paths(), ["GET /v1/plan", "POST /v1/workouts", "GET /v1/today", "GET /v1/today/run.fit"]);
+        Test.assertEqual((Today.items(Fmt.localDate()) as Array).size(), 2);
+        Test.assertEqual(Store.pending().size(), 1);
+        Test.assertEqual(syncEngine().status, status[i]);
+        Test.assert(!syncEngine().running);
+        offline();
+    }
     return true;
 }
 
@@ -417,7 +480,7 @@ function testAHalfDownloadedPlanIsDroppedAndTheRestStillRuns(logger as Test.Logg
     onlineWith(net);
     syncNow();
     net.pump();
-    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/workouts", "POST /v1/loads", "GET /v1/loads"]);
+    assertList(net.paths(), ["GET /v1/plan", "GET /v1/plan/sessions/A", "GET /v1/plan/sessions/B", "POST /v1/workouts", "GET /v1/today", "GET /v1/today/run.fit", "POST /v1/loads", "GET /v1/loads"]);
     Test.assert(Program.version() == null);                              // still the built-in program
     Test.assert(Application.Storage.getValue("ps.8.A.m") == null);       // nothing half-installed left
     Test.assert(Application.Storage.getValue("pg") == null);

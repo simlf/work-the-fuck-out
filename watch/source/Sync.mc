@@ -10,9 +10,10 @@ import Toybox.WatchUi;
 // One full sync, on app start and on demand, runs these requests one after the other:
 //   GET  /v1/plan                    version, rotation, session ids and names
 //   GET  /v1/plan/sessions/<id>      only when the version differs from the installed one (all or none)
-//   GET  /v1/today?date=<local date> today's agenda items
-//   GET  /v1/today/run.fit?date=...  only when that day holds a run: its workout file (RunFile.mc)
 //   POST /v1/workouts                every history record the server has not confirmed yet
+//   GET  /v1/today?date=<local date> today's agenda items. After the uploads: the server works out an item that
+//                                    says "next" from the sessions it has received
+//   GET  /v1/today/run.fit?date=...  only when that day holds a run: its workout file (RunFile.mc)
 //   POST /v1/loads                   the copy of the working loads (Loads.mc), then
 //   GET  /v1/loads?id=...&offset=... that copy read back page by page, to compare every value
 // An app that started empty reads GET /v1/loads before all of this and takes the copy back; until then it
@@ -233,24 +234,24 @@ class SyncEngine {
         trace("plan -> " + code.toString());
         if (code == 404) {
             // no plan on the server yet: keep the built-in program
-            getToday();
+            sendNext();
             return;
         }
         if (code != 200 || !(data instanceof Dictionary)) {
             if (note(code)) {
                 finish();
             } else {
-                getToday();
+                sendNext();
             }
             return;
         }
         if (!readPlan(data as Dictionary)) {
             note(1);
-            getToday();
+            sendNext();
             return;
         }
         if (Program.version() == newVer) {
-            getToday();
+            sendNext();
             return;
         }
         Program.beginStage(newVer, newIds);
@@ -316,7 +317,7 @@ class SyncEngine {
         if (nextIdx >= newIds.size()) {
             // every session is in storage: switch plan in one write
             Program.commit(newVer, newIds, newNames, newRot);
-            getToday();
+            sendNext();
             return;
         }
         call(Communications.HTTP_REQUEST_METHOD_GET, "/v1/plan/sessions/" + newIds[nextIdx], {}, method(:onSession));
@@ -333,11 +334,11 @@ class SyncEngine {
         Program.discardStage();
         if (code == 200) {
             note(1);
-            getToday();
+            sendNext();
         } else if (note(code)) {
             finish();
         } else {
-            getToday();
+            sendNext();
         }
     }
 
@@ -363,7 +364,7 @@ class SyncEngine {
             finish();
             return;
         }
-        sendNext();
+        finishWithCopy();
     }
 
     // A run without its file is only missing its one-press start: no answer here counts against the sync.
@@ -373,7 +374,7 @@ class SyncEngine {
                 Communications.HTTP_RESPONSE_CONTENT_TYPE_FIT, method(:onRunFile));
         } catch (e) {
             trace("run file request refused");
-            sendNext();
+            finishWithCopy();
         }
     }
 
@@ -388,7 +389,7 @@ class SyncEngine {
             RunFile.keep(date, Today.updatedAt(date), data);
         }
         WatchUi.requestUpdate();
-        sendNext();
+        finishWithCopy();
     }
 
     // ---- uploads ------------------------------------------------------------------------------
@@ -396,7 +397,7 @@ class SyncEngine {
     function sendNext() as Void {
         var q = Store.pending();
         if (q.size() == 0) {
-            sendCopy();
+            afterUploads();
             return;
         }
         sending = q[0];
@@ -406,7 +407,12 @@ class SyncEngine {
             sendNext();
             return;
         }
-        call(Communications.HTTP_REQUEST_METHOD_POST, "/v1/workouts", rec, method(:onSent));
+        try {
+            request(Communications.HTTP_REQUEST_METHOD_POST, "/v1/workouts", rec,
+                Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON, method(:onSent));
+        } catch (e) {
+            onSent(0, null);
+        }
     }
 
     function onSent(code as Number, data as Dictionary or String or Null) as Void {
@@ -427,7 +433,16 @@ class SyncEngine {
             return;
         }
         note(code);
-        finish();
+        afterUploads();
+    }
+
+    // Also after a failed upload: a record that never goes through must not keep the agenda from the watch.
+    function afterUploads() as Void {
+        if (full) {
+            getToday();
+        } else {
+            finishWithCopy();
+        }
     }
 
     // ---- the copy of the loads ----------------------------------------------------------------
@@ -436,6 +451,15 @@ class SyncEngine {
         sentCopy = null;
         copyId = null;
         readFrom(0);
+    }
+
+    // The copy never goes up ahead of a record still waiting (its upload failed, or it was saved during this run).
+    function finishWithCopy() as Void {
+        if (Store.pending().size() > 0) {
+            finish();
+        } else {
+            sendCopy();
+        }
     }
 
     function sendCopy() as Void {

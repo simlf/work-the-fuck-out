@@ -679,7 +679,18 @@ class EndToEnd(unittest.TestCase):
             self.assertLess(len(json.dumps(session, ensure_ascii=False, separators=(",", ":")).encode()), 8000, sid)
             self.assertRegex(sid, r"^[A-Za-z0-9_-]{1,16}$")
 
-        # 3. GET /v1/today?date=<local date>: the strength session resolved, the run with its HR band and cap
+        # 3. POST /v1/workouts for the sessions done: idempotent, so a lost answer can be retried
+        now = int(time.time())
+        record = {"id": plan["rotation"][0], "start": now - 7200, "dur": 3100, "plan_version": plan["version"],
+                  "sets": [{"k": "A.squat", "r": 8, "rd": 1, "w": 82.5}, {"k": "A.squat", "r": 7, "rd": 2, "w": None}]}
+        self.assertEqual(watch_call("POST", "/v1/workouts", record)[0], 201)
+        status, again = watch_call("POST", "/v1/workouts", record)
+        self.assertEqual((status, again["duplicate"]), (200, True))
+        ctx = ok("context", "--days", "7")
+        mine = [w for w in ctx["workouts"] if w["plan_version"] == plan["version"]]
+        self.assertTrue(any(len(w["sets"]) == 2 and w["sets"][1]["weight"] is None for w in mine))
+
+        # 4. GET /v1/today?date=<local date>: the strength session resolved, the run with its HR band and cap
         status, today = watch_call("GET", f"/v1/today?date={day}")
         self.assertEqual(status, 200)
         self.assertEqual(today["date"], day)
@@ -692,17 +703,6 @@ class EndToEnd(unittest.TestCase):
         req = urllib.request.Request(f"{URL}/v1/today/run.fit?date={day}", headers={"Authorization": f"Bearer {WATCH_TOKEN}"})
         with urllib.request.urlopen(req) as res:
             self.assertEqual((res.status, res.headers["content-type"]), (200, "application/vnd.ant.fit"))
-
-        # 4. POST /v1/workouts after a session: idempotent, so a lost answer can be retried
-        now = int(time.time())
-        record = {"id": plan["rotation"][0], "start": now - 7200, "dur": 3100, "plan_version": plan["version"],
-                  "sets": [{"k": "A.squat", "r": 8, "rd": 1, "w": 82.5}, {"k": "A.squat", "r": 7, "rd": 2, "w": None}]}
-        self.assertEqual(watch_call("POST", "/v1/workouts", record)[0], 201)
-        status, again = watch_call("POST", "/v1/workouts", record)
-        self.assertEqual((status, again["duplicate"]), (200, True))
-        ctx = ok("context", "--days", "7")
-        mine = [w for w in ctx["workouts"] if w["plan_version"] == plan["version"]]
-        self.assertTrue(any(len(w["sets"]) == 2 and w["sets"][1]["weight"] is None for w in mine))
 
         # 5. the copy of the loads: derived from the sessions until the watch sends one, then read back as sent
         status, derived = watch_call("GET", "/v1/loads")
