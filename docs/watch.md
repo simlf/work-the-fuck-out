@@ -134,7 +134,35 @@ A profile that also builds a private Connect IQ Store beta names the beta's app 
 (`settings.json`). The cable-installed app then has **Passer a la beta** in its session menu (BAS): the watch asks to
 open the beta and hands it the server URL and tokens on the watch itself, so the package sent to the Store holds
 none. A build with no values of its own keeps them in its storage; a build with built-in values ignores them.
-Neither the simulator nor a watch has run this hand-over yet: there is no beta package to open.
+On a Forerunner 965 the hand-over worked, and a second version of the beta replaced the first within a day with no
+cable, keeping the loads. That was seen once, and it is not known whether the phone's automatic update setting had to
+be on.
+
+### The beta package
+
+```sh
+mise run beta 1        # build/muscu-beta-1.iq, to upload through Garmin's web form
+```
+
+The beta is another app: the profile's `beta_app_id`, named `<app name> beta`, so it sits beside the cable-installed app
+and never replaces it. It is built from the tracked `watch/`, with no server value, and signed with the profile's key
+(every version of a beta needs the same one; a key decrypted for the build is deleted afterwards). Before the package is
+kept, `tools/check_beta_package.py` unpacks it and searches every file for the four values of `secrets/watch.env`, which
+must therefore be present; a package that holds one is deleted.
+
+To put the beta on the watch the first time: it was not found in the phone's Connect IQ app, and the **Download**
+button on the listing's own page installed it at the watch's next sync.
+
+On the watch the beta differs in three ways: its home screen shows `beta <version>`, its menu has **Vider la beta**
+(erases its own storage, then closes; an access handed over goes with it, one entered in Garmin Connect's settings
+stays, and the confirmation says how many sessions not yet sent would be lost), and before it has any access it already shows
+`Charges a recuperer`. Its storage starts empty: hand it the access with **Passer a la beta** in the cable-installed
+app, or enter it in the beta's settings in Garmin Connect, and it takes the loads back from the server.
+
+The beta and the cable-installed app keep their loads apart and send their copies to the same list, where the newest
+wins. The beta marks its copies, and the server ignores a copy equal to the last one the same app sent: the loads an app
+merely still holds do not replace the other's newer ones. A session done in an app with old loads does send a new copy,
+which then wins with those old loads for every other exercise.
 
 ## The copy of the app's saved data
 

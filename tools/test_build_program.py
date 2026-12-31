@@ -4,7 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
-from build_program import beta_id, compile_program, for_watch
+from wtfo_profile import ProfileError
+from build_program import beta_id, beta_version, build_settings, compile_program, for_watch
 
 ROOT = Path(__file__).resolve().parent.parent
 # The fixture is the author's profile, whatever profile is active.
@@ -354,6 +355,31 @@ class BetaHandoffTest(unittest.TestCase):
         settings = json.loads((AUTHOR / "settings.json").read_text())
         self.assertEqual(beta_id(settings), settings["beta_app_id"])
         self.assertEqual(beta_id({**settings, "app_id": settings["beta_app_id"]}), "")
+
+
+class BetaBuildTest(unittest.TestCase):
+    """Intent (the beta trial): the beta has its own app id and name, so that the current app is never replaced."""
+
+    settings = json.loads((AUTHOR / "settings.json").read_text())
+
+    def test_the_beta_is_another_app_with_nothing_to_hand_over(self):
+        built = build_settings(self.settings, beta_version("2"))
+        self.assertEqual(built["app_id"], self.settings["beta_app_id"])
+        self.assertEqual(built["app_name"], "Muscu beta")
+        self.assertEqual(beta_id(built), "")
+
+    def test_without_a_version_the_build_is_the_cable_app(self):
+        self.assertEqual(build_settings(self.settings, beta_version(None)), self.settings)
+
+    def test_a_version_that_is_not_a_whole_number_from_one_is_refused(self):
+        for value in ("0", "-1", "1.5", "two"):
+            with self.subTest(value), self.assertRaisesRegex(ProfileError, "WTFO_BETA"):
+                beta_version(value)
+
+    def test_a_profile_without_a_beta_cannot_build_one(self):
+        settings = {k: v for k, v in self.settings.items() if k != "beta_app_id"}
+        with self.assertRaisesRegex(ProfileError, "beta_app_id"):
+            build_settings(settings, 1)
 
 
 if __name__ == "__main__":

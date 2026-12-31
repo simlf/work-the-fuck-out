@@ -50,10 +50,16 @@ function syncAfterSave() as Void {
     syncEngine().flush();
 }
 
+// Whether there are loads still to be taken back. Without a server configured there is nothing to wait for, except
+// in the beta: it starts with no access of its own and gets it from the cable-installed app.
+function loadsMissing() as Boolean {
+    return Loads.pending() && (Config.ready() || Beta.version() > 0);
+}
+
 // The home screen's line about the loads, as [color, text], or null when there is nothing to say.
 function loadsLine() as Array? {
     if (Loads.pending()) {
-        return Config.ready() ? [Graphics.COLOR_YELLOW, "Charges a recuperer"] : null;
+        return loadsMissing() ? [Graphics.COLOR_YELLOW, "Charges a recuperer"] : null;
     }
     var check = syncEngine().check;
     if (check == null) {

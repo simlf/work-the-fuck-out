@@ -28,7 +28,7 @@ mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and de
 mise tasks        # every task with its description
 ```
 
-Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `program`, `agenda <start> <weeks>`, `site` (build the landing page), `image`, `hooks`, `clean`.
+Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `beta <version>` (package the private Store beta, see [watch.md](watch.md)), `program`, `agenda <start> <weeks>`, `site` (build the landing page), `image`, `hooks`, `clean`.
 
 ```sh
 mise run check   # every test suite + builds; the pre-push hook runs it (mise run hooks to enable)
@@ -42,7 +42,7 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 | program compiler, profiles, landing page | `mise run test:program` | host (Python) |
 | Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
 | CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
-| Docker leftovers | `mise run test:docker` | Docker: real compiles, one finished and two interrupted, must leave no network |
+| Docker builds | `mise run test:docker` | Docker: real compiles must leave no network, finished or interrupted, and a beta package must hold no server value |
 | watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
 
 CI (GitHub Actions) runs the first three. The last two compile the watch app, which needs the Garmin device

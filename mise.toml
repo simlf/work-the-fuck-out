@@ -42,6 +42,13 @@ run = "tools/install-watch.sh"
 description = "Compare the app's saved data on a plugged-in watch with the last copy watch:install kept; fails when it is missing or smaller"
 run = "tools/install-watch.sh --check"
 
+[tasks.beta]
+description = "Build the private Store beta package build/<app name>-beta-<version>.iq and check that it holds no server address or token: mise run beta 1"
+run = 'tools/build-beta.sh "$usage_version"'
+usage = '''
+arg "<version>" help="whole number from 1, shown on the beta's home screen"
+'''
+
 [tasks.demo]
 description = "Build build/muscu-demo.prg: autopilot walks through the screens in the simulator"
 depends = ["program", "key"]
@@ -87,7 +94,7 @@ dir = "backend"
 run = "sh e2e.sh"
 
 [tasks."test:docker"]
-description = "A compile in Docker, finished or interrupted, leaves no Docker network behind"
+description = "Real compiles in Docker: no network left behind, and no server value in the beta package"
 env = { WTFO_PROFILE = "author", WTFO_KEY = ".keys/test.der" }
 run = [
   "python3 tools/build_program.py",

@@ -29,7 +29,7 @@ was, with its weights and history intact.
   and asks again every 20 seconds. Starting a session then asks first (`Attendre` / `Demarrer`, on the program's
   start loads); that session is uploaded with `loads_pending`, never replaces the copy and is left out of the
   derived one. It does count in the rotation. Without a server configured there is nothing to wait for and no
-  warning.
+  warning, except in the [Store beta](watch.md#the-beta-package), which waits to be handed one.
 - **Home screen**: `Aujourd'hui` and the strength session planned for today (START begins it) when the
   agenda has one, else `Prochaine seance` as before; runs and other cardio planned today are listed below it,
   for example `Course Z2 45 min` / `FC 130-145  max 7 km` (heart-rate band and `max_distance_m` cap; cardio shows
