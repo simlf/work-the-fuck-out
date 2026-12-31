@@ -159,6 +159,14 @@ class NewProfileTest(unittest.TestCase):
             with self.assertRaises(ProfileError):
                 new_profile("Bad Name", profiles_dir=profiles)
 
+    def test_a_copy_with_its_own_name_does_not_install_over_the_app_it_was_copied_from(self):
+        # Intent (renaming the app to Work the Fuck Out): the author's app keeps its file and its saved data on the watch.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("wtfo_profile.PROFILES", Path(tmp)):
+            shutil.copytree(PROFILES / "author", Path(tmp) / "author")
+            new_profile("mine", source="author", app_name="Leg Day", profiles_dir=Path(tmp))
+            self.assertEqual(Profile("author").get("watch_file"), "muscu")
+            self.assertEqual(Profile("mine").get("watch_file"), "leg-day")
+
 
 class ProfileLoadingTest(unittest.TestCase):
     def test_a_beta_app_id_the_watch_cannot_open_is_refused(self):

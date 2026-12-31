@@ -30,6 +30,9 @@ def new_profile(name, source="starter", app_name=None, profiles_dir=PROFILES):
     settings["signing_key"] = {"source": "generate"}
     if app_name:
         settings["app_name"] = app_name
+        # Both follow the new name: the source's file name would make the copy install over the source's app.
+        settings.pop("activity_name", None)
+        settings.pop("watch_file", None)
     (dest / "settings.json").write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     return dest
 

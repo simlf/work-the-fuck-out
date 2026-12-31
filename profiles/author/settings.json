@@ -2,7 +2,9 @@
   "_doc": "Settings of this profile. Everything the tools, the watch build and the Worker take from a person lives here or next to it (program.json, loads.json, week_template.json, agendas/). Copy a profile with `mise run profile:new NAME`; select one with WTFO_PROFILE in mise.local.toml.",
   "app_id": "08ea8c954f8c4112bc950e5ac2c82347",
   "beta_app_id": "f9a439afaa0246c2abbd30a44ea3ecc2",
-  "app_name": "Muscu",
+  "app_name": "Work the Fuck Out",
+  "activity_name": "WTFO",
+  "watch_file": "muscu",
   "watch_models": ["fr965"],
   "timezone": "Europe/Paris",
   "signing_key": {

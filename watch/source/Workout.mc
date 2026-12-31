@@ -67,7 +67,7 @@ class Workout {
     function startRecording() as Void {
         if (Toybox has :ActivityRecording) {
             var s = ActivityRecording.createSession({
-                :name => "Muscu " + id,
+                :name => ProgramIndex.ACTIVITY_NAME + " " + id,
                 :sport => Activity.SPORT_TRAINING,
                 :subSport => Activity.SUB_SPORT_STRENGTH_TRAINING
             });

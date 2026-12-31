@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from wtfo_profile import ProfileError
-from build_program import beta_id, beta_version, build_settings, compile_program, for_watch
+from build_program import activity_name, beta_id, beta_version, build_settings, compile_program, for_watch
 
 ROOT = Path(__file__).resolve().parent.parent
 # The fixture is the author's profile, whatever profile is active.
@@ -365,8 +365,14 @@ class BetaBuildTest(unittest.TestCase):
     def test_the_beta_is_another_app_with_nothing_to_hand_over(self):
         built = build_settings(self.settings, beta_version("2"))
         self.assertEqual(built["app_id"], self.settings["beta_app_id"])
-        self.assertEqual(built["app_name"], "Muscu beta")
+        self.assertEqual(built["app_name"], "Work the Fuck Out beta")
         self.assertEqual(beta_id(built), "")
+
+    def test_a_session_recorded_by_the_beta_is_not_called_beta(self):
+        # Intent (renaming the app to Work the Fuck Out): the activity others see carries the app's new name.
+        unnamed = {k: v for k, v in self.settings.items() if k != "activity_name"}
+        self.assertEqual(activity_name(build_settings(unnamed, 3)), "Work the Fuck Out")
+        self.assertEqual(activity_name(build_settings(self.settings, 3)), "WTFO")
 
     def test_without_a_version_the_build_is_the_cable_app(self):
         self.assertEqual(build_settings(self.settings, beta_version(None)), self.settings)

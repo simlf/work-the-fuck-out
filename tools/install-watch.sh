@@ -12,8 +12,8 @@ ONLY_CHECK=0; [ "${1:-}" = --check ] && ONLY_CHECK=1
 [ "$ONLY_CHECK" = 1 ] || python3 tools/private_watch.py check || exit 1
 NAME=$(python3 tools/wtfo_profile.py get name)
 APP_NAME=$(python3 tools/wtfo_profile.py get app_name)
-# The file name on the watch is the app name; keeping it stable makes the watch replace the old install.
-STEM=$(printf '%s' "$APP_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-')
+# Keeping the file name on the watch stable makes the watch replace the old install.
+STEM=$(python3 tools/wtfo_profile.py get watch_file)
 PRG=$STEM.prg
 REMOTE=/GARMIN/Apps/$PRG
 LOCAL=build/muscu.prg

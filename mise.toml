@@ -43,7 +43,7 @@ description = "Compare the app's saved data on a plugged-in watch with the last 
 run = "tools/install-watch.sh --check"
 
 [tasks.beta]
-description = "Build the private Store beta package build/<app name>-beta-<version>.iq and check that it holds no server address or token: mise run beta 1"
+description = "Build the private Store beta package build/<watch_file>-beta-<version>.iq and check that it holds no server address or token: mise run beta 1"
 run = 'tools/build-beta.sh "$usage_version"'
 usage = '''
 arg "<version>" help="whole number from 1, shown on the beta's home screen"
