@@ -257,7 +257,7 @@ function testNewPlanKeepsWeightsAndHistoryAndFreesTheOldOne(logger as Test.Logge
     Test.assertEqual(Store.getWeight("A.squat", 0.0), 82.5);
     assertList(Store.getLast("A.squat"), [8, 8, 7]);
     Test.assertEqual(Store.getHint("A.squat"), "Monte");
-    Test.assert(Store.isProgressed("A.squat"));
+    Test.assert(Store.valuesOf("A.squat")["p"] == true);
     Test.assertEqual(Store.historyCount(), 1);
     Test.assert(Store.getHistory(0) != null);
     return true;

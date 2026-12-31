@@ -180,11 +180,131 @@ function testFailedTryKeepsTheWeightAndRestartsTheCount(logger as Test.Logger) a
     var last = Store.getLast(BENCH) as Array<Number>;
     Test.assertEqual(last[0], 7);   // the first set keeps what it did at 30 kg, not the 5 reps at 32
     Test.assertEqual(last[2], 6);
+    var after = new Workout("A");
+    Test.assertEqual(after.lastReps(workingStep(after, BENCH, 1)), 7);
     Test.assert(offered("A", BENCH) == null);
     play("A", BENCH, [7, 7, 6] as Array<Number>, 2);
     Test.assert(offered("A", BENCH) == null);
     play("A", BENCH, [7, 7, 6] as Array<Number>, 1);
     Test.assertEqual(offered("A", BENCH), 32.0);
+    return true;
+}
+
+// The approved plan: a count only for reps done at this weight on this set, "?" otherwise.
+(:test)
+function testRepsAreThoseOfTheSameSetAtTheSameWeight(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = sessionAgo("A", 7);   // 7 at 30 kg, then two sets at 32
+    w.idx = workingIndex(w, BENCH, 1);
+    w.logSet(7);
+    onSet(w, BENCH, 2).adjust(1);
+    w.idx = workingIndex(w, BENCH, 2);
+    w.logSet(6);
+    w.idx = workingIndex(w, BENCH, 3);
+    w.logSet(5);
+    w.finish(true);
+    w = new Workout("A");
+    var st = workingStep(w, BENCH, 1);
+    Test.assert(w.lastReps(st) == null);   // the 7 reps were done at 30 kg
+    Test.assert(w.aim(st) == null);
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 2)), 6);
+    return true;
+}
+
+(:test)
+function testASkippedFirstSetDoesNotShiftTheOthers(logger as Test.Logger) as Boolean {
+    setUpStore();
+    var w = sessionAgo("A", 7);
+    w.idx = workingIndex(w, BENCH, 2);
+    w.logSet(8);
+    w.idx = workingIndex(w, BENCH, 3);
+    w.logSet(6);
+    w.finish(true);
+    w = new Workout("A");
+    Test.assert(w.lastReps(workingStep(w, BENCH, 1)) == null);
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 2)), 8);
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 3)), 6);
+    return true;
+}
+
+(:test)
+function testAFailedTryThenALighterWeightOffersNoOlderReps(logger as Test.Logger) as Boolean {
+    setUpStore();
+    stall("A", BENCH, [7, 7, 6] as Array<Number>);
+    var w = sessionAgo("A", 1);
+    w.idx = workingIndex(w, BENCH, 1);
+    w.logSet(5);
+    onSet(w, BENCH, 2).adjust(-1);
+    w.logSet(8);
+    w.idx = workingIndex(w, BENCH, 3);
+    w.logSet(8);
+    w.finish(true);
+    Test.assertEqual((Store.getLast(BENCH) as Array<Number>)[0], 5);
+    w = new Workout("A");
+    Test.assertEqual(w.weightOf(BENCH), 28.0);
+    Test.assert(w.lastReps(workingStep(w, BENCH, 1)) == null);
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 2)), 8);
+    return true;
+}
+
+// The approved plan lets a try be refused; the picker is the other way to choose the working weight.
+(:test)
+function testPickingTheWorkingWeightOnATryRefusesIt(logger as Test.Logger) as Boolean {
+    setUpStore();
+    stall("A", BENCH, [7, 7, 6] as Array<Number>);
+    var w = sessionAgo("A", 1);
+    w.idx = workingIndex(w, BENCH, 1);
+    Test.assert(w.tryWeight(w.step()) != null);
+    w.setWeight(BENCH, 30.0);
+    Test.assert(w.tryWeight(w.step()) == null);
+    w.logSet(7);
+    Test.assertEqual(w.logged[0]["w"], 30.0);
+    w.finish(true);
+    Test.assert(Store.getRefusal(BENCH) != null);
+    return true;
+}
+
+// The approved plan: a weight chosen after the try stands.
+(:test)
+function testAWeightChosenAfterAHeldTryIsNotRaisedAgain(logger as Test.Logger) as Boolean {
+    setUpStore();
+    stall("A", BENCH, [7, 7, 6] as Array<Number>);
+    var w = sessionAgo("A", 1);
+    w.idx = workingIndex(w, BENCH, 1);
+    w.logSet(7);
+    onSet(w, BENCH, 2).adjust(1);   // UP to 32 for the other sets
+    w.logSet(7);
+    w.idx = workingIndex(w, BENCH, 3);
+    w.logSet(6);
+    w.finish(true);
+    Test.assertEqual(Store.getWeight(BENCH, 0.0), 32.0);
+    return true;
+}
+
+(:test)
+function testATryAtTheTopThenAnotherWeightDoesNotRaise(logger as Test.Logger) as Boolean {
+    setUpStore();
+    stall("A", BENCH, [7, 7, 6] as Array<Number>);
+    var w = sessionAgo("A", 1);
+    w.idx = workingIndex(w, BENCH, 1);
+    w.logSet(8);
+    onSet(w, BENCH, 2).adjust(-1);
+    w.logSet(8);
+    w.idx = workingIndex(w, BENCH, 3);
+    w.logSet(8);
+    w.finish(true);
+    Test.assertEqual(Store.getWeight(BENCH, 0.0), 28.0);
+    return true;
+}
+
+(:test)
+function testAFailedTryAloneChangesNoReps(logger as Test.Logger) as Boolean {
+    setUpStore();
+    stall("A", BENCH, [7, 7, 6] as Array<Number>);
+    play("A", BENCH, [5] as Array<Number>, 1);
+    var w = new Workout("A");
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 1)), 7);
+    Test.assertEqual(w.lastReps(workingStep(w, BENCH, 3)), 6);
     return true;
 }
 

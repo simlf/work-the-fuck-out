@@ -120,11 +120,12 @@ class Workout {
 
     // Persisted right away: a weight found during calibration survives a discarded session.
     function setWeight(key as String, w as Float) as Void {
-        // Choosing another weight on the set that offers a try answers it, for the whole superset.
-        if (idx < steps.size() && !Progress.sameWeight(w, weightOf(key))) {
+        // Choosing a weight on the set that offers a try answers it, for the whole superset: the working weight,
+        // which the picker opens on, refuses it.
+        if (idx < steps.size()) {
             var st = step();
             if (tryWeight(st) != null && key.equals(st["x"])) {
-                decide(st, :own);
+                decide(st, Progress.sameWeight(w, weightOf(key)) ? :refused : :own);
             }
         }
         weights[key] = w;
@@ -247,10 +248,18 @@ class Workout {
     // Reps the same set did last time at the weight on the bar, or null when none are known there.
     function lastReps(st as Dictionary) as Number? {
         var key = st["x"] as String;
-        var last = Store.getLast(key);
         var rd = st["rd"] as Number;
-        if (tryWeight(st) != null || last == null || last.size() < rd
-                || !Progress.sameWeight(Store.getLastWeight(key), weightOf(key))) {
+        if (tryWeight(st) != null) {
+            return null;
+        }
+        var state = states[key] as Dictionary?;
+        if (state != null && state.hasKey("r")) {
+            var done = (state["r"] as Dictionary)[rd] as Array?;
+            return done != null && Progress.sameWeight(done[1], weightOf(key)) ? done[0] as Number : null;
+        }
+        // No history of it, such as after a reinstall: the stored reps, which have the last set's weight only.
+        var last = Store.getLast(key);
+        if (last == null || last.size() < rd || !Progress.sameWeight(Store.getLastWeight(key), weightOf(key))) {
             return null;
         }
         return last[rd - 1];
@@ -409,6 +418,7 @@ class Workout {
         var byKey = {};
         var lastW = {};
         var atWorking = {};   // key -> false once a set was done at another weight than the working one
+        var offTry = {};      // key -> true once a later set left the weight a try is offered from
         for (var i = 0; i < logged.size(); i++) {
             var k = logged[i]["k"] as String;
             if (!byKey.hasKey(k)) {
@@ -421,6 +431,9 @@ class Workout {
             }
             if (!Progress.sameWeight(logged[i]["w"], weightOf(k))) {
                 atWorking[k] = false;
+            }
+            if (logged[i]["rd"] != 1 && !Progress.sameWeight(logged[i]["w"], startWeights[k])) {
+                offTry[k] = true;
             }
         }
         var keys = byKey.keys();
@@ -443,7 +456,7 @@ class Workout {
             // A failed try keeps what the first set did at the working weight; alone, it changes nothing.
             var before = Store.getLast(k);
             if (!failed || reps.size() > 1) {
-                if (failed && before != null) {
+                if (failed && before != null && !offTry.hasKey(k)) {
                     var kept = reps.slice(0, null);
                     kept[0] = before[0];
                     Store.setLast(k, kept);

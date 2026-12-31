@@ -5,6 +5,7 @@ import Toybox.Lang;
 //
 // A state holds, each key only when known:
 //   at  start of the last session that had the exercise
+//   r   round -> [reps, weight] of the last session's sets, at whatever weight
 //   l   reps of the last session done wholly at today's weight
 //   b   best total of the complete sessions at that weight
 //   t   total of the last complete session at that weight
@@ -66,6 +67,7 @@ module Progress {
         var reps = {} as Dictionary;     // key -> reps of the sets done at today's weight
         var others = {} as Dictionary;   // key -> true when a set was done at another weight
         var replaced = {} as Dictionary;
+        var rounds = {} as Dictionary;   // key -> round -> [reps, weight]
         for (var i = 0; i < sets.size(); i++) {
             var key = sets[i]["k"] as String;
             if (!originOf(key).equals(key)) {
@@ -76,7 +78,10 @@ module Progress {
             }
             if (!reps.hasKey(key)) {
                 reps[key] = [] as Array<Number>;
+                rounds[key] = {} as Dictionary;
             }
+            var byRound = rounds[key] as Dictionary;
+            byRound[sets[i]["rd"]] = [sets[i]["r"], sets[i]["w"]];
             if (sameWeight(sets[i]["w"], weights[key])) {
                 (reps[key] as Array<Number>).add(sets[i]["r"] as Number);
             } else {
@@ -93,6 +98,7 @@ module Progress {
             var since = refusal != null && start >= (refusal["s"] as Number);
             // A session that lost sets to another exercise says nothing of progress.
             if (!replaced.hasKey(key)) {
+                keepRounds(st, ex[key] as Dictionary, rounds[key] as Dictionary);
                 var done = reps[key] as Array<Number>;
                 if (others.hasKey(key)) {
                     // The weight changed, or a try was made: the count restarts.
@@ -134,6 +140,29 @@ module Progress {
                 st["n"] = 0;
             }
         }
+    }
+
+    // A failed try (a heavier first set under the range, any other set back at the weight of before) keeps what
+    // the first set did there; alone, it changes nothing.
+    function keepRounds(st as Dictionary, e as Dictionary, now as Dictionary) as Void {
+        var was = st.hasKey("r") ? (st["r"] as Dictionary)[1] as Array? : null;
+        var first = now[1] as Array?;
+        if (was != null && first != null && e.hasKey("lo") && (first[0] as Number) < (e["lo"] as Number)
+                && was[1] != null && first[1] != null
+                && (first[1] as Numeric).toFloat() > (was[1] as Numeric).toFloat() + 0.01) {
+            var keys = now.keys();
+            for (var i = 0; i < keys.size(); i++) {
+                if (keys[i] != 1 && !sameWeight((now[keys[i]] as Array)[1], was[1])) {
+                    st["r"] = now;
+                    return;
+                }
+            }
+            if (now.size() == 1) {
+                return;
+            }
+            now[1] = was;
+        }
+        st["r"] = now;
     }
 
     // More than three weeks without the exercise. Unknown, such as after a reinstall, is not stale.

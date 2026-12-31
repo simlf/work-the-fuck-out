@@ -72,7 +72,7 @@ function testAllTopRepsAddsLoad(logger as Test.Logger) as Boolean {
     logReps(w, key, [8, 8, 8]);
     w.applyProgression();
     Test.assertEqual(Store.getWeight(key, 0.0), 30.0);
-    Test.assert(Store.isProgressed(key));
+    Test.assert(Store.valuesOf(key)["p"] == true);
     Test.assertEqual(Store.getHint(key), "+2 kg, repars a 6 reps");
     // Next session: new load, and no rep count offered at it, as none were ever done there.
     var next = new Workout("A");
@@ -90,7 +90,7 @@ function testMissedRepKeepsLoad(logger as Test.Logger) as Boolean {
     logReps(w, key, [8, 8, 7]);
     w.applyProgression();
     Test.assertEqual(Store.getWeight(key, 0.0), 28.0);
-    Test.assert(!Store.isProgressed(key));
+    Test.assert(Store.valuesOf(key)["p"] != true);
     Test.assert(Store.getHint(key) == null);
     var next = new Workout("A");
     Test.assertEqual(next.lastReps(workingStep(next, key, 3)), 7);
@@ -117,7 +117,7 @@ function testBodyweightTopGivesHintOnly(logger as Test.Logger) as Boolean {
     logReps(w, key, [12, 12, 12]);
     w.applyProgression();
     Test.assertEqual(Store.getHint(key), "Top atteint : rends-le plus dur");
-    Test.assert(!Store.isProgressed(key));
+    Test.assert(Store.valuesOf(key)["p"] != true);
     return true;
 }
 
@@ -535,10 +535,10 @@ function testSwapDoesNotTouchPlannedProgression(logger as Test.Logger) as Boolea
     Test.assertEqual((Store.getLast(key) as Array<Number>).size(), 3);
     Test.assertEqual((Store.getLast(key) as Array<Number>)[0], 8);
     Test.assertEqual(Store.getHint(key), "+2.5 kg, repars a 6 reps");
-    Test.assert(Store.isProgressed(key));
+    Test.assert(Store.valuesOf(key)["p"] == true);
     // The alternative progresses on its own key.
     Test.assertEqual(Store.getWeight(alt, 0.0), 125.0);
-    Test.assert(Store.isProgressed(alt));
+    Test.assert(Store.valuesOf(alt)["p"] == true);
     return true;
 }
 

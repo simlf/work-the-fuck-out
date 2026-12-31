@@ -43,11 +43,8 @@ module Store {
         return Application.Storage.getValue("h." + key) as String?;
     }
 
-    // progressed = load was raised after the last session: restart at the bottom of the range.
-    function isProgressed(key as String) as Boolean {
-        return Application.Storage.getValue("p." + key) == true;
-    }
-
+    // progressed = load was raised after the last session. The watch does not read it: it is kept for the server's
+    // copy of the loads.
     function setOutcome(key as String, hint as String?, progressed as Boolean) as Void {
         if (hint == null) {
             Application.Storage.deleteValue("h." + key);
