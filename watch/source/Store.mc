@@ -43,11 +43,8 @@ module Store {
         return Application.Storage.getValue("h." + key) as String?;
     }
 
-    // progressed = load was raised after the last session: restart at the bottom of the range.
-    function isProgressed(key as String) as Boolean {
-        return Application.Storage.getValue("p." + key) == true;
-    }
-
+    // progressed = load was raised after the last session. The watch does not read it: it is kept for the server's
+    // copy of the loads.
     function setOutcome(key as String, hint as String?, progressed as Boolean) as Void {
         if (hint == null) {
             Application.Storage.deleteValue("h." + key);
@@ -55,6 +52,21 @@ module Store {
             Application.Storage.setValue("h." + key, hint);
         }
         Application.Storage.setValue("p." + key, progressed);
+    }
+
+    // The last refused try of an exercise, kept on the watch only (see Progress): {"s" => start of the session
+    // it was refused in, "w" => the working weight then, "c" => refusals in a row, 1 or 2}.
+    function getRefusal(key as String) as Dictionary? {
+        var v = Application.Storage.getValue("t." + key);
+        return v instanceof Dictionary ? v as Dictionary : null;
+    }
+
+    function setRefusal(key as String, refusal as Dictionary) as Void {
+        Application.Storage.setValue("t." + key, refusal as Dictionary<Application.PropertyKeyType, Application.PropertyValueType>);
+    }
+
+    function clearRefusal(key as String) as Void {
+        Application.Storage.deleteValue("t." + key);
     }
 
     // What the server's copy holds of one exercise (see Loads), keys absent when nothing is stored.

@@ -28,6 +28,45 @@ countdown; when the rest ends the watch vibrates and the page closes. BACK retur
 an exercise has a drawing; an exercise without one looks as before. The table of drawings, their licence and how
 to add one are in [art/README.md](../art/README.md).
 
+## Pushing the weights up
+
+Double progression raises a weight once every planned set is at the top of its range. Until then the watch pushes in
+two smaller ways. None of this applies to holds or to bonus sessions.
+
+**One more rep.** A working set below the top of its range shows `Vise 8` in green: the reps the same set did last
+time, plus one. It shows only when last time's weight is today's. The program's reps in reserve still come first: stop
+there even short of the target. The reps screen reads `vise 8 @ 30 kg/main`, and the count turns green once reached.
+
+The count starts from what that set did last time at this weight, never from the target. When nothing is known there
+(a new weight, a try, the first time, a set not done last time) it shows `?`, and START waits: UP gives the bottom of
+the range, DOWN one rep less.
+
+**A try of the next load.** After two complete sessions that did not beat the best rep total at that weight, the first
+set offers one step more: the screen shows the heavier load, `Essaie, ou BAS : 30 kg` and `RIR 1`. The rest before the
+superset, and the rest that leads to the set, announce it (`Essai 32 kg/main`).
+
+| The first set | What the watch does |
+|---|---|
+| done at the bottom of the range or more | the other sets return to the working weight (`Retour a 30, vise 8`), and the next session works one step up |
+| done below the range | the weight stays, its reps at that weight stay as before, and the count restarts |
+| refused with DOWN | the session runs at the working weight; the try returns next session, and after two refusals in a row the count restarts |
+| skipped | nothing: it is not a refusal |
+
+UP on the offer is your own choice of weight, one step above the one shown, and ends the offer.
+
+A try also needs: every set of the last session at that weight in the range, its total within one rep of the best, fewer
+than two reps in reserve on the program (which leaves out calves and Face pull), a step of at most 10% (or the first
+set already at the top; added load always counts as a small step), a loaded exercise, and no more than three weeks since
+it was last done. A superset gets one try, on its first exercise that qualifies.
+
+A session cut short of its sets, or one where the exercise was swapped, counts neither as progress nor against it.
+Changing the weight restarts the count, and lowering it for pain removes the target and the try.
+
+The counts are read from the newest 40 sessions in the watch's history, so after a reinstall no try comes before three
+complete sessions. Refusals are kept on the watch only: the session record and the copy of the loads on the server keep
+their fields. A server that has no copy yet, and derives one from the sessions, reads a first set one step above the
+others as a try.
+
 ## Warm-up sets and last weights
 
 A warm-up (ramp-up) set shows its load and reps, what that load is a share of, and the weight used last time:

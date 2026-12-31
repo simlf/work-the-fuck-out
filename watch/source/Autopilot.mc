@@ -49,7 +49,10 @@ class Autopilot {
         if (n == 8) { v.nextStep(); }          // ramp 1/3 bench, load unknown
         if (n == 9) { toWorkingSet(v); }       // working set pull-ups +10 kg
         if (n == 10) { v.select(); }           // reps entry
-        if (n == 11) { v.select(); }           // transition rest 15 s
+        if (n == 11) {                         // transition rest 15 s
+            if (v.reps < 0) { v.adjust(1); }   // a fresh watch knows no reps: START waits for a count
+            v.select();
+        }
         if (n == 12) { v.nextStep(); }         // bench press
         if (n == 13) {                         // rest before A2: previews the block (loads, first warm-up weight)
             while (!(v.w.step()["b"] as String).equals("A2")) { v.w.advance(); }

@@ -18,7 +18,7 @@ const TARGET_MAX_S = 50 * 60;
 class WorkoutView extends WatchUi.View {
     var w as Workout;
     var mode as Number = MODE_STEP;
-    var reps as Number = 0;
+    var reps as Number = 0;   // -1: none known at this weight, "?" until UP or DOWN
     var endMs as Number = 0;
     var totalS as Number = 0;
     var countStartMs as Number = 0;
@@ -212,7 +212,8 @@ class WorkoutView extends WatchUi.View {
                     legPause = true;
                     startCountdown(e["sr"] as Number, MODE_REST);
                 } else {
-                    reps = w.defaultReps(st);
+                    var last = w.lastReps(st);
+                    reps = last == null ? -1 : last;
                     mode = MODE_LOG;
                     WatchUi.requestUpdate();
                 }
@@ -220,6 +221,9 @@ class WorkoutView extends WatchUi.View {
         } else if (mode == MODE_TIMER) {
             timerDone();
         } else if (mode == MODE_LOG) {
+            if (reps < 0) {
+                return;
+            }
             w.logSet(reps);
             goRest(st["rest"] as Number);
         } else if (mode == MODE_REST) {
@@ -229,7 +233,12 @@ class WorkoutView extends WatchUi.View {
 
     function adjust(dir as Number) as Void {
         if (mode == MODE_LOG) {
-            reps += dir;
+            if (reps < 0) {
+                // UP says the bottom of the range, DOWN one rep short of it.
+                reps = (w.exOf(w.step())["lo"] as Number) - (dir > 0 ? 0 : 1);
+            } else {
+                reps += dir;
+            }
             if (reps < 0) {
                 reps = 0;
             }
@@ -242,9 +251,15 @@ class WorkoutView extends WatchUi.View {
         } else if (mode == MODE_STEP) {
             var key = weightedKey();
             if (key != null) {
-                var cur = w.weightOf(key) as Float;
-                var nw = cur + dir * w.incOf(key);
-                w.setWeight(key, nw < 0 ? 0.0 : nw);
+                var offered = w.tryWeight(w.step());
+                if (offered != null && dir < 0) {
+                    w.decide(w.step(), :refused);
+                } else {
+                    // On a try, UP goes on from the load on screen.
+                    var cur = offered != null ? offered : w.weightOf(key) as Float;
+                    var nw = cur + dir * w.incOf(key);
+                    w.setWeight(key, nw < 0 ? 0.0 : nw);
+                }
             }
         }
         WatchUi.requestUpdate();
@@ -526,6 +541,16 @@ class WorkoutView extends WatchUi.View {
         return e.hasKey("ps") ? t + " /cote" : t;
     }
 
+    // "Essai" may wrap away from its load: glued to it, the line is wider than the ring at the bottom of a rest.
+    function tryText(key as String, tail as String) as String {
+        return "Essai " + glue(w.weightLabel(key, (w.weightOf(key) as Float) + w.incOf(key)) + tail);
+    }
+
+    // A load without "/main", for the short lines about a try.
+    function shortLoad(key as String, kg as Float) as String {
+        return w.isAdded(key) ? w.weightLabel(key, kg) : Fmt.kg(kg) + " kg";
+    }
+
     // Name, load and target of a working set of `key`, the load and target never split from each other.
     function setText(key as String) as String {
         return ((w.ex[key] as Dictionary)["n"] as String) + " " + glue(loadAndTarget(key));
@@ -554,7 +579,11 @@ class WorkoutView extends WatchUi.View {
         if (t.equals("r")) {
             return w.exOf(st)["n"] + " " + glue(rampUnknown(st) ? "x" + st["r"] + ", poids ?" : rampLoad(st) + " x" + st["r"]);
         }
-        return setText(st["x"] as String);
+        var key = st["x"] as String;
+        if (w.tryWeight(st) != null) {
+            return (w.ex[key] as Dictionary)["n"] + " " + tryText(key, " " + target(w.ex[key] as Dictionary));
+        }
+        return setText(key);
     }
 
     // The step's load is missing: a working set or warm-up of an exercise whose working weight is not set.
@@ -647,9 +676,12 @@ class WorkoutView extends WatchUi.View {
     function drawIntro(dc as Graphics.Dc, st as Dictionary) as Void {
         var xs = st["xs"] as Array<String>;
         var items = [[Graphics.FONT_XTINY, Graphics.COLOR_ORANGE, label(st)]];
+        var offered = w.tryKeyOf(st["b"] as String);
         for (var i = 0; i < xs.size(); i++) {
             var e = w.ex[xs[i]] as Dictionary;
-            items.add([Graphics.FONT_TINY, Graphics.COLOR_WHITE, (e["n"] as String) + " : " + loadText(xs[i])]);
+            var tries = offered != null && offered.equals(xs[i]);
+            items.add([Graphics.FONT_TINY, tries ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE,
+                (e["n"] as String) + " : " + (tries ? tryText(xs[i], "") : loadText(xs[i]))]);
         }
         items.add([Graphics.FONT_XTINY, Graphics.COLOR_BLUE, "Prepare le materiel"]);
         body(dc, items);
@@ -660,7 +692,6 @@ class WorkoutView extends WatchUi.View {
         var t = st["t"] as String;
         var orange = Graphics.COLOR_ORANGE;
         var white = Graphics.COLOR_WHITE;
-        var grey = Graphics.COLOR_LT_GRAY;
 
         if (t.equals("w")) {
             var amount = warmupAmount(st);
@@ -682,7 +713,6 @@ class WorkoutView extends WatchUi.View {
             return;
         }
 
-        var e = w.exOf(st);
         if (t.equals("r")) {
             body(dc, rampItems(st));
             footer(dc, weightedKey() != null ? "+/- charge" : "START fait");
@@ -690,7 +720,15 @@ class WorkoutView extends WatchUi.View {
         }
 
         // Working set.
+        body(dc, setItems(st));
+        footer(dc, w.weightOf(st["x"] as String) != null ? "+/- poids" : "START go");
+    }
+
+    function setItems(st as Dictionary) as Array {
+        var e = w.exOf(st);
         var key = st["x"] as String;
+        var white = Graphics.COLOR_WHITE;
+        var grey = Graphics.COLOR_LT_GRAY;
         var target = e.hasKey("hold") ? Fmt.mmss(e["hold"] as Number) + " tenue" : e["lo"].toString() + "-" + e["hi"] + " reps";
         if (e.hasKey("ps")) {
             target += " /cote";
@@ -702,47 +740,70 @@ class WorkoutView extends WatchUi.View {
             [Graphics.FONT_MEDIUM, white, target]
         ];
         var wt = w.weightOf(key);
+        var offered = w.tryWeight(st);
         if (wt != null) {
             var unknown = wt == 0.0 && !w.isAdded(key);
-            items.add([Graphics.FONT_MEDIUM, unknown ? Graphics.COLOR_YELLOW : white, unknown ? "Poids ?" : w.weightLabel(key, wt)]);
+            items.add([Graphics.FONT_MEDIUM, unknown ? Graphics.COLOR_YELLOW : white,
+                unknown ? "Poids ?" : w.weightLabel(key, offered != null ? offered : wt)]);
         }
         var hint = Store.getHint(key);
+        var aim = w.aim(st);
+        if (offered != null) {
+            hint = "Essaie, ou BAS : " + shortLoad(key, wt as Float);
+        } else if (hint == null && aim != null) {
+            hint = st["rd"] == 2 && w.tried(key)
+                ? "Retour a " + Fmt.kg(wt as Float) + ", vise " + aim
+                : "Vise " + aim;
+        }
         if (hint != null) {
             items.add([Graphics.FONT_XTINY, Graphics.COLOR_GREEN, hint]);
         }
         var meta = "";
         var last = Store.getLast(key);
-        if (last != null && last.size() > 0) {
-            meta = "Dernier";
-            for (var i = 0; i < last.size(); i++) {
-                meta += " " + last[i];
+        if (offered != null) {
+            meta = "RIR 1";   // a try stops one rep short of failure, whatever the set's own margin
+        } else {
+            if (last != null && last.size() > 0) {
+                meta = "Dernier";
+                for (var i = 0; i < last.size(); i++) {
+                    meta += " " + last[i];
+                }
             }
-        }
-        if (e.hasKey("rir")) {
-            meta += (meta.length() > 0 ? " | " : "") + (isLastRound(st) ? "RIR " + e["rir"] : "RIR 2-3");
+            if (e.hasKey("rir")) {
+                meta += (meta.length() > 0 ? " | " : "") + (isLastRound(st) ? "RIR " + e["rir"] : "RIR 2-3");
+            }
         }
         if (meta.length() > 0) {
             items.add([Graphics.FONT_XTINY, grey, meta]);
         }
-        body(dc, items);
-        footer(dc, wt != null ? "+/- poids" : "START go");
+        return items;
     }
 
     function drawLog(dc as Graphics.Dc, st as Dictionary) as Void {
+        body(dc, logItems(st));
+        footer(dc, reps < 0 ? "+/- reps" : "START ok");
+    }
+
+    function logItems(st as Dictionary) as Array {
         var e = w.exOf(st);
         var key = st["x"] as String;
-        var s = "cible " + e["lo"] + "-" + e["hi"];
-        var wt = w.weightOf(key);
+        var aim = w.aim(st);
+        var s = aim != null ? "vise " + aim : "cible " + e["lo"] + "-" + e["hi"];
+        var offered = w.tryWeight(st);
+        var wt = offered != null ? offered : w.weightOf(key);
         if (wt != null) {
             s += " @ " + w.weightLabel(key, wt);
         }
-        body(dc, [
+        // Number fonts have no "?".
+        var count = reps < 0
+            ? [Graphics.FONT_LARGE, Graphics.COLOR_YELLOW, "?"]
+            : [Graphics.FONT_NUMBER_HOT, aim != null && reps >= aim ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, reps.toString()];
+        return [
             [Graphics.FONT_XTINY, Graphics.COLOR_ORANGE, "Reps faites ?"],
             [Graphics.FONT_XTINY, Graphics.COLOR_WHITE, e["n"]],
-            [Graphics.FONT_NUMBER_HOT, Graphics.COLOR_WHITE, reps.toString()],
+            count,
             [Graphics.FONT_XTINY, Graphics.COLOR_LT_GRAY, s]
-        ]);
-        footer(dc, "START ok");
+        ];
     }
 
     function drawArc(dc as Graphics.Dc, color as Graphics.ColorType) as Void {
@@ -789,10 +850,15 @@ class WorkoutView extends WatchUi.View {
         out.add([Graphics.COLOR_ORANGE, w.inLastBlock(at) ? lastBlockTitle(st.hasKey("ss"), setsInBlock(at)) : label(st)]);
         var fi = shownAfter(at);
         var first = fi < w.steps.size() && (w.steps[fi]["t"] as String).equals("r") ? w.steps[fi] : null;
+        var offered = w.tryKeyOf(st["b"] as String);
         for (var i = 0; i < xs.size(); i++) {
             var lt = loadText(xs[i]);
-            var text = i == 0 && first == null ? setText(xs[i]) : (w.ex[xs[i]] as Dictionary)["n"] + " " + glue(lt);
-            out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, text]);
+            var tries = offered != null && offered.equals(xs[i]);
+            var name = (w.ex[xs[i]] as Dictionary)["n"] as String;
+            var carries = i == 0 && first == null;
+            var text = tries ? name + " " + tryText(xs[i], carries ? " " + target(w.ex[xs[i]] as Dictionary) : "")
+                : carries ? setText(xs[i]) : name + " " + glue(lt);
+            out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : tries ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, text]);
             if (first != null && (first["x"] as String).equals(xs[i])) {
                 out.add(rampUnknown(first)
                     ? [Graphics.COLOR_YELLOW, "Montee " + glue("x" + first["r"] + ", poids ?")]
@@ -867,7 +933,9 @@ class WorkoutView extends WatchUi.View {
         if (legPause) {
             items.add([Graphics.FONT_XTINY, Graphics.COLOR_WHITE, w.exOf(next)["n"] + " : " + glue("2e jambe " + target(w.exOf(next)))]);
         } else {
-            items.add([Graphics.FONT_XTINY, loadMissing(next) ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, summary(next)]);
+            var color = loadMissing(next) ? Graphics.COLOR_YELLOW
+                : w.tryWeight(next) != null ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE;
+            items.add([Graphics.FONT_XTINY, color, summary(next)]);
         }
         return items;
     }

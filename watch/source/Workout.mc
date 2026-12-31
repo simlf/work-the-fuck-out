@@ -18,6 +18,10 @@ class Workout {
     var startEpoch as Number;
     var planVersion as Number? = null;
     var loadsPending as Boolean = false;   // started before the app had its loads back
+    var counted as Boolean;                // a session of the rotation: a bonus one gets no target and no try
+    var states as Dictionary = {};         // by exercise, see Progress
+    var startWeights as Dictionary = {};   // the weights those states were judged at
+    var decided as Dictionary = {};        // block -> {"x" => key, "d" => :refused, :taken or :own}
     var session as ActivityRecording.Session? = null;
 
     function initialize(sessionId as String) {
@@ -39,6 +43,12 @@ class Workout {
         }
         startMs = System.getTimer();
         startEpoch = Time.now().value();
+        counted = Program.rotation().indexOf(id) >= 0;
+        var weighted = weights.keys();
+        for (var i = 0; i < weighted.size(); i++) {
+            startWeights[weighted[i]] = weights[weighted[i]];
+        }
+        states = Progress.scan(ex, startWeights);
         planVersion = stored != null ? Program.version() : null;
         loadsPending = Loads.pending();
     }
@@ -110,6 +120,14 @@ class Workout {
 
     // Persisted right away: a weight found during calibration survives a discarded session.
     function setWeight(key as String, w as Float) as Void {
+        // Choosing a weight on the set that offers a try answers it, for the whole superset: the working weight,
+        // which the picker opens on, refuses it.
+        if (idx < steps.size()) {
+            var st = step();
+            if (tryWeight(st) != null && key.equals(st["x"])) {
+                decide(st, Progress.sameWeight(w, weightOf(key)) ? :refused : :own);
+            }
+        }
         weights[key] = w;
         Store.setWeight(key, w);
     }
@@ -170,18 +188,81 @@ class Workout {
         Store.markLastWeightsFilled();
     }
 
-    function defaultReps(st as Dictionary) as Number {
+    // The exercise of a block that is offered a try: its first one, in the program's order, to have earned it,
+    // unless the block's try has been answered. A superset gets one try at most.
+    function tryKeyOf(block as String) as String? {
+        if (!counted || decided.hasKey(block)) {
+            return null;
+        }
+        var now = Time.now().value();
+        for (var i = 0; i < steps.size(); i++) {
+            var st = steps[i];
+            if ((st["t"] as String).equals("s") && (st["b"] as String).equals(block) && st["rd"] == 1) {
+                var key = st["x"] as String;
+                if (Progress.sameWeight(weightOf(key), startWeights[key])
+                        && Progress.mayTry(ex[key] as Dictionary, weightOf(key), states[key] as Dictionary?, now)) {
+                    return key;
+                }
+            }
+        }
+        return null;
+    }
+
+    // The load step `st` offers to try, one step up, or null. Only a first working set offers one.
+    function tryWeight(st as Dictionary) as Float? {
+        if (!(st["t"] as String).equals("s") || st["rd"] != 1) {
+            return null;
+        }
         var key = st["x"] as String;
+        var offered = tryKeyOf(st["b"] as String);
+        return offered != null && offered.equals(key) ? (weightOf(key) as Float) + incOf(key) : null;
+    }
+
+    function decide(st as Dictionary, d as Symbol) as Void {
+        decided[st["b"]] = {"x" => st["x"], "d" => d};
+    }
+
+    // Whether the try of exercise `key` has been made in this session.
+    function tried(key as String) as Boolean {
+        var all = decided.values();
+        for (var i = 0; i < all.size(); i++) {
+            var d = all[i] as Dictionary;
+            if (d["d"] == :taken && key.equals(d["x"])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Reps the watch hopes for on working set `st`: one more than the same set did last time at this weight.
+    function aim(st as Dictionary) as Number? {
         var e = exOf(st);
-        if (Store.isProgressed(key)) {
-            return e["lo"] as Number;
+        var key = st["x"] as String;
+        if (!counted || !e.hasKey("hi") || Progress.isStale(states[key] as Dictionary?, Time.now().value())) {
+            return null;
         }
-        var last = Store.getLast(key);
+        var last = lastReps(st);
+        return last != null && last < (e["hi"] as Number) ? last + 1 : null;
+    }
+
+    // Reps the same set did last time at the weight on the bar, or null when none are known there.
+    function lastReps(st as Dictionary) as Number? {
+        var key = st["x"] as String;
         var rd = st["rd"] as Number;
-        if (last != null && last.size() >= rd) {
-            return last[rd - 1];
+        if (tryWeight(st) != null) {
+            return null;
         }
-        return e["hi"] as Number;
+        var state = states[key] as Dictionary?;
+        if (state != null && state.hasKey("r")) {
+            var done = (state["r"] as Dictionary)[rd] as Array?;
+            return done != null && Progress.sameWeight(done[1], weightOf(key)) ? done[0] as Number : null;
+        }
+        // No history of it, such as after a reinstall: the stored reps, which have the last set's weight only.
+        var last = Store.getLast(key);
+        if (last == null || last.size() < rd || !Progress.sameWeight(Store.getLastWeight(key), weightOf(key))) {
+            return null;
+        }
+        return last[rd - 1];
     }
 
     // value = reps, or seconds held for a timed exercise.
@@ -190,6 +271,11 @@ class Workout {
         var key = st["x"] as String;
         var rec = {"k" => key, "r" => value, "rd" => st["rd"]};
         var w = weightOf(key);
+        var offered = tryWeight(st);
+        if (offered != null) {
+            w = offered;
+            decide(st, :taken);
+        }
         if (w != null) {
             rec["w"] = w;
         }
@@ -212,8 +298,7 @@ class Workout {
     // The planned exercise a key stands for: itself, or the one an alternative replaces
     // (an alternative's key is "<planned key>~<slug>").
     function originOf(key as String) as String {
-        var at = key.find("~");
-        return at == null ? key : key.substring(0, at) as String;
+        return Progress.originOf(key);
     }
 
     // Keys the exercise can be swapped for, in menu order: the planned exercise first when an
@@ -326,18 +411,29 @@ class Workout {
         syncAfterSave();
     }
 
-    // Double progression: every planned set at the top of the range -> add the smallest load.
+    // Double progression: every planned set at the top of the range -> add the smallest load. A held try
+    // (its set at the bottom of the range or more) earns that same raise.
     function applyProgression() as Void {
+        saveAnswers();
         var byKey = {};
         var lastW = {};
+        var atWorking = {};   // key -> false once a set was done at another weight than the working one
+        var offTry = {};      // key -> true once a later set left the weight a try is offered from
         for (var i = 0; i < logged.size(); i++) {
             var k = logged[i]["k"] as String;
             if (!byKey.hasKey(k)) {
                 byKey[k] = [] as Array<Number>;
+                atWorking[k] = true;
             }
             (byKey[k] as Array<Number>).add(logged[i]["r"] as Number);
             if (logged[i]["w"] != null) {
                 lastW[k] = logged[i]["w"];
+            }
+            if (!Progress.sameWeight(logged[i]["w"], weightOf(k))) {
+                atWorking[k] = false;
+            }
+            if (logged[i]["rd"] != 1 && !Progress.sameWeight(logged[i]["w"], startWeights[k])) {
+                offTry[k] = true;
             }
         }
         var keys = byKey.keys();
@@ -355,29 +451,59 @@ class Workout {
                 continue;   // some sets went to an alternative: weight, reps and hint stay as they were
             }
             var e = ex[k] as Dictionary;
-            Store.setLast(k, reps);
-            if (lastW.hasKey(k)) {
-                Store.setLastWeight(k, (lastW[k] as Numeric).toFloat());
+            var made = tried(k);
+            var failed = made && reps[0] < (e["lo"] as Number);
+            // A failed try keeps what the first set did at the working weight; alone, it changes nothing.
+            var before = Store.getLast(k);
+            if (!failed || reps.size() > 1) {
+                if (failed && before != null && !offTry.hasKey(k)) {
+                    var kept = reps.slice(0, null);
+                    kept[0] = before[0];
+                    Store.setLast(k, kept);
+                } else {
+                    Store.setLast(k, reps);
+                }
+                if (lastW.hasKey(k)) {
+                    Store.setLastWeight(k, (lastW[k] as Numeric).toFloat());
+                }
             }
             if (!e.hasKey("hi")) {
                 continue;
             }
             var hi = e["hi"] as Number;
-            var top = reps.size() >= (e["sets"] as Number);
+            var top = reps.size() >= (e["sets"] as Number) && (!made || atWorking[k] as Boolean);
             for (var j = 0; j < reps.size(); j++) {
                 if (reps[j] < hi) {
                     top = false;
                 }
             }
+            // A weight chosen after the try stands: the raise starts from the weight the try was offered at.
+            var held = made && !failed && Progress.sameWeight(weightOf(k), startWeights[k]);
             var inc = incOf(k);
             var w = weightOf(k);
-            if (top && inc > 0 && w != null) {
+            if ((top || held) && inc > 0 && w != null) {
                 Store.setWeight(k, w + inc);
                 Store.setOutcome(k, "+" + Fmt.kg(inc) + " kg, repars a " + e["lo"] + " reps", true);
             } else if (top) {
                 Store.setOutcome(k, "Top atteint : rends-le plus dur", false);
             } else {
                 Store.setOutcome(k, null, false);
+            }
+        }
+    }
+
+    // Refusals in a row, per exercise: a try made ends them.
+    function saveAnswers() as Void {
+        var all = decided.values();
+        for (var i = 0; i < all.size(); i++) {
+            var d = all[i] as Dictionary;
+            var key = d["x"] as String;
+            if (d["d"] == :refused) {
+                var state = states[key] as Dictionary;
+                var again = state.hasKey("c") && state["c"] == 1;
+                Store.setRefusal(key, {"s" => startEpoch, "w" => startWeights[key], "c" => again ? 2 : 1});
+            } else {
+                Store.clearRefusal(key);
             }
         }
     }

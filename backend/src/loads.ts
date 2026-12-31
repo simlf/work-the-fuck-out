@@ -63,37 +63,59 @@ const originOf = (k: string) => k.split("~")[0];
 // Same text as the watch's Fmt.kg.
 const kg = (v: number) => (Math.round(v * 10) % 10 === 0 ? String(Math.round(v)) : v.toFixed(1));
 
+// A try of the next load, as the watch offers one: the first set one step above the working weight and every
+// other set back at it. The session record has no field that says so.
+function tryOf(working: number | undefined, inc: number, weights: number[]): { from: number } | null {
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  if (working === undefined || inc <= 0 || weights.length === 0 || !same(weights[0], working + inc)) return null;
+  return weights.slice(1).every((w) => same(w, working)) ? { from: working } : null;
+}
+
 // Replays the sessions, oldest first, through the watch's double progression (Workout.applyProgression).
 export function deriveLoads(sessions: DoneSession[], rotation: string[]): Loads {
   const x: Record<string, Exercise> = {};
   let rot: number | undefined;
   for (const s of sessions) {
     const reps = new Map<string, number[]>();
+    const weights = new Map<string, number[]>();
     const lastW = new Map<string, number>();
     for (const set of s.sets) {
       reps.set(set.k, [...(reps.get(set.k) ?? []), set.r]);
-      if (set.w !== null) lastW.set(set.k, set.w);
+      if (set.w !== null) {
+        weights.set(set.k, [...(weights.get(set.k) ?? []), set.w]);
+        lastW.set(set.k, set.w);
+      }
     }
     const replaced = new Set([...reps.keys()].filter((k) => originOf(k) !== k).map(originOf));
     for (const [k, done] of reps) {
-      const w = lastW.get(k);
-      // The weight on a set is the working weight in force, even for an exercise swapped out mid-block.
+      const own = s.entries[k];
+      const tried = tryOf(x[k]?.w, own?.inc ?? 0, weights.get(k) ?? []);
+      // The weight on a set is the working weight in force, even for an exercise swapped out mid-block; after a
+      // try, it is the weight the try was made from.
+      const w = tried ? tried.from : lastW.get(k);
       if (w !== undefined) x[k] = { ...x[k], w };
       if (replaced.has(k)) continue;
-      const e: Exercise = (x[k] = { ...x[k], l: done });
-      if (w !== undefined) e.lw = w;
-      const own = s.entries[k];
       const origin = s.entries[originOf(k)];
       // An alternative lists only what differs from the exercise it replaces: a range or a hold of its own
       // keeps it from inheriting either.
       const range = own?.lo === undefined && own?.hold === undefined ? origin : own;
       const hi = range?.hi;
+      const held = tried !== null && done[0] >= (range?.lo ?? Infinity);
+      const before = x[k]?.l;
+      const e: Exercise = (x[k] = { ...x[k] });
+      // A failed try keeps what the first set did at the working weight; alone, it changes nothing.
+      if (tried === null || held || done.length > 1) {
+        e.l = tried !== null && !held && before ? [before[0], ...done.slice(1)] : done;
+        const last = lastW.get(k);
+        if (last !== undefined) e.lw = last;
+      }
       if (hi === undefined) continue;
-      const top = done.length >= (origin?.sets ?? Infinity) && done.every((r) => r >= hi);
+      // After a try the other sets were not at the load it raises to, so only holding it raises.
+      const top = tried === null && done.length >= (origin?.sets ?? Infinity) && done.every((r) => r >= hi);
       const inc = own?.inc ?? 0;
       delete e.h;
       e.p = false;
-      if (top && inc > 0 && w !== undefined) {
+      if ((top || held) && inc > 0 && w !== undefined) {
         e.w = w + inc;
         e.h = `+${kg(inc)} kg, repars a ${range!.lo} reps`;
         e.p = true;

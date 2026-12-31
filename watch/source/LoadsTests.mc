@@ -138,7 +138,7 @@ function testAnEmptiedAppTakesEveryPageBackBeforeAnythingElse(logger as Test.Log
     Test.assertEqual(w.weightOf("A.squat"), 87.5);
     assertList(Store.getLast("A.developpe-couche-halteres"), [8, 7, 7]);
     Test.assertEqual(Store.getHint("A.squat"), "+2.5 kg, repars a 6 reps");
-    Test.assert(Store.isProgressed("A.squat"));
+    Test.assert(Store.valuesOf("A.squat")["p"] == true);
     Test.assertEqual(Store.nextSession(), "C");
     // an exercise the program no longer has stays in the copy
     var sent = (sentTo(net, "POST /v1/loads") as Dictionary)["x"] as Dictionary;
