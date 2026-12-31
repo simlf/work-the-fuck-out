@@ -100,9 +100,9 @@ mise run watch:install
 
 The app needs its server address and tokens. They come from `secrets/watch.env` (git-ignored, four lines: `WATCH_SERVER_URL`, `WATCH_TOKEN`, `WATCH_CF_ACCESS_ID`, `WATCH_CF_ACCESS_SECRET`) and go into a copy of `watch/` under `build/private-watch/`, into that copy's `source/PrivateDefaults.mc`; the tracked file keeps every value empty, so the public build never carries them. The app uses these built-in values whenever a saved setting is empty, so a watch whose settings were saved empty by an earlier install still syncs. `python3 tools/private_watch.py check` says which of the four is missing or empty, without printing a value. The install refuses before any other step when one is.
 
-It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, the app's saved data is missing or smaller than in the last copy (see [below](#the-copy-of-the-apps-saved-data)), `WTFO_KEY` names another signing key file, or a new signing key meets this app already on the watch (see [below](#a-new-signing-key)). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), copies the app's saved data off the watch, pushes `build/muscu.prg` to `/GARMIN/Apps/<app name in lowercase>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) with `mtp-rs put --replace --verify`, lists the folder back, compares the saved data with the copy and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
+It quits early, before the slow build, when the values are missing, Garmin Express or Garmin Connect is running (they hold the USB connection), no watch answers, the app's saved data is missing or smaller than in the last copy (see [below](#the-copy-of-the-apps-saved-data)), `WTFO_KEY` names another signing key file, or a new signing key meets this app already on the watch (see [below](#a-new-signing-key)). Otherwise it builds the private copy for the profile's watch (`mise run program key`, which generates the signing key into `.keys/` on first run, or decrypts the author's, then `tools/ciq.sh` on the copy), copies the app's saved data off the watch, pushes `build/muscu.prg` to `/GARMIN/Apps/<watch_file>.prg` (`muscu.prg` for the author profile, `wtfo.prg` for the starter; `watch_file` in [profiles.md](profiles.md)) with `mtp-rs put --replace --verify`, lists the folder back, compares the saved data with the copy and prints the next steps: unplug the cable, and close and reopen the app if it was running. A signing key it decrypted for the run is deleted afterwards. `mtp-rs` comes from `mise install` (a prebuilt release, no Rust toolchain needed).
 
-Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, run `python3 tools/watch_store.py save <app name in lowercase>` to copy the saved data, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<app name in lowercase>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
+Why `mtp-rs`: OpenMTP 3.3.0 on the owner's Mac listed the watch but could not open its folders, and libmtp's `mtp-sendfile` was refused by the watch. `mtp-rs` worked (verified 2026-12-06). To do it by hand: quit the Garmin apps, run `python3 tools/watch_store.py save <watch_file>` to copy the saved data, then `mtp-rs put build/muscu.prg /GARMIN/Apps/<watch_file>.prg --replace --verify` (`muscu.prg` for the author profile, `wtfo.prg` for the starter) (mind the case of `/GARMIN/Apps`) and `mtp-rs ls /GARMIN/Apps`.
 
 Saved weights and history survive an update as long as the build is signed with the same key
 (`.keys/<profile>.der`, back it up and never regenerate it: a new key makes the watch treat it as another
@@ -145,7 +145,8 @@ mise run beta 1        # build/muscu-beta-1.iq, to upload through Garmin's web f
 ```
 
 The beta is another app: the profile's `beta_app_id`, named `<app name> beta`, so it sits beside the cable-installed app
-and never replaces it. It is built from the tracked `watch/`, with no server value, and signed with the profile's key
+and never replaces it. A new `app_name` reaches the watch with the next version; the title of the listing on Garmin is
+edited apart, on its page. It is built from the tracked `watch/`, with no server value, and signed with the profile's key
 (every version of a beta needs the same one; a key decrypted for the build is deleted afterwards). Before the package is
 kept, `tools/check_beta_package.py` unpacks it and searches every file for the four values of `secrets/watch.env`, which
 must therefore be present; a package that holds one is deleted.
@@ -170,8 +171,8 @@ This copy is of the whole store. The working loads also have a copy on the serve
 app that starts empty [takes back by itself](watch-sync.md); history and unsent sessions are only here.
 
 The watch keeps the app's weights, history and sessions still to upload in `/GARMIN/Apps/DATA`, in three files named after
-the app (`muscu.DAT`, `.IDX` and `.IMT` for the author profile). `mise run watch:install` copies them just before it
-pushes the app, into a new dated folder under `~/.local/share/wtfo/watch-data/<app name in lowercase>/`. Set `WTFO_WATCH_DATA` to use another
+the app's own (`muscu.DAT`, `.IDX` and `.IMT` for the author profile). `mise run watch:install` copies them just before it
+pushes the app, into a new dated folder under `~/.local/share/wtfo/watch-data/<watch_file>/`. Set `WTFO_WATCH_DATA` to use another
 folder; one inside the checkout is refused, so the copies cannot be committed or deleted with it. No tool deletes old
 copies. When the copy fails, nothing is pushed.
 

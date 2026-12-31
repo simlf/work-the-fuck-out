@@ -18,7 +18,7 @@ if [ "$SOURCE" = sops ] && [ ! -f ".keys/$NAME.der" ]; then
   trap 'exit 1' INT TERM HUP
 fi
 tools/make-key.sh
-OUT=build/$(python3 tools/wtfo_profile.py get app_name | tr '[:upper:]' '[:lower:]')-beta-$VERSION.iq
+OUT=build/$(python3 tools/wtfo_profile.py get watch_file)-beta-$VERSION.iq
 rm -f "$OUT"
 WTFO_BETA=$VERSION python3 tools/build_program.py
 tools/ciq.sh watch/monkey.jungle "$OUT" -e -r -w

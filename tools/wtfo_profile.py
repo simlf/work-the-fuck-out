@@ -48,6 +48,8 @@ class Profile:
             raise ProfileError("app_id must be 32 lowercase hex characters")
         if "beta_app_id" in self.settings and not APP_ID_RE.match(str(self.settings["beta_app_id"])):
             raise ProfileError("beta_app_id must be 32 lowercase hex characters")
+        if "watch_file" in self.settings and not NAME_RE.match(str(self.settings["watch_file"])):
+            raise ProfileError("watch_file must be lowercase letters, digits and dashes")
         if self.settings["signing_key"].get("source") not in ("generate", "sops"):
             raise ProfileError("signing_key.source must be 'generate' or 'sops'")
         try:
@@ -73,9 +75,17 @@ class Profile:
     def agendas(self):
         return self.dir / "agendas"
 
+    @property
+    def watch_file(self):
+        """The app's file name on the watch, without its extension. The watch names the app's saved data after it, so an app
+        renamed after its first cable install must keep the old one in its settings."""
+        return self.settings.get("watch_file") or re.sub("[^a-z0-9]", "-", self.settings["app_name"].lower())
+
     def get(self, dotted):
         if dotted == "name":
             return self.name
+        if dotted == "watch_file":
+            return self.watch_file
         value = self.settings
         for part in dotted.split("."):
             if not isinstance(value, dict) or part not in value:

@@ -334,7 +334,13 @@ def build_settings(settings, beta):
         return settings
     if "beta_app_id" not in settings:
         raise ProfileError("WTFO_BETA is set and the profile's settings.json has no beta_app_id")
-    return {**settings, "app_id": settings["beta_app_id"], "app_name": f"{settings['app_name']} beta"}
+    return {**settings, "app_id": settings["beta_app_id"], "app_name": f"{settings['app_name']} beta",
+            "activity_name": activity_name(settings)}
+
+
+def activity_name(settings):
+    """What a recorded session is called before its letter; the same in the Store beta."""
+    return settings.get("activity_name") or settings["app_name"]
 
 
 def beta_id(settings):
@@ -397,6 +403,8 @@ module ProgramIndex {{
     const BETA_APP_ID = "{beta_id(settings)}";
     // The version of the Store beta, 0 in any other build (Beta.mc).
     const BETA_VERSION = {beta};
+    // Followed by the session's letter, the name of the recorded activity (Workout.mc).
+    const ACTIVITY_NAME = {json.dumps(activity_name(settings), ensure_ascii=False)};
 
     function res(id as String) as ResourceId? {{
 {branches}
