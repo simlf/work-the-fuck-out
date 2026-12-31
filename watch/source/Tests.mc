@@ -74,10 +74,10 @@ function testAllTopRepsAddsLoad(logger as Test.Logger) as Boolean {
     Test.assertEqual(Store.getWeight(key, 0.0), 30.0);
     Test.assert(Store.isProgressed(key));
     Test.assertEqual(Store.getHint(key), "+2 kg, repars a 6 reps");
-    // Next session: new load, reps pre-filled at the bottom of the range.
+    // Next session: new load, and no rep count offered at it, as none were ever done there.
     var next = new Workout("A");
     Test.assertEqual(next.weightOf(key), 30.0);
-    Test.assertEqual(next.defaultReps(workingStep(next, key, 1)), 6);
+    Test.assert(next.lastReps(workingStep(next, key, 1)) == null);
     return true;
 }
 
@@ -93,7 +93,7 @@ function testMissedRepKeepsLoad(logger as Test.Logger) as Boolean {
     Test.assert(!Store.isProgressed(key));
     Test.assert(Store.getHint(key) == null);
     var next = new Workout("A");
-    Test.assertEqual(next.defaultReps(workingStep(next, key, 3)), 7);
+    Test.assertEqual(next.lastReps(workingStep(next, key, 3)), 7);
     return true;
 }
 
@@ -903,6 +903,7 @@ function testSetsLeftCountDownWithinTheSuperset(logger as Test.Logger) as Boolea
     Test.assertEqual(v.setTitle(w.step())[1], "Derniere serie de seance");
     Test.assertEqual(v.setTitle(w.step())[0], Graphics.COLOR_RED);
     v.select();
+    v.adjust(1);   // no reps known yet: UP gives the count
     v.select();   // its reps logged: the session is over
     Test.assertEqual(v.mode, MODE_DONE);
 

@@ -294,6 +294,23 @@ describe("loads", () => {
     });
   });
 
+  // Intent (the approved progression plan): the server's replay learns the watch's try. The first set one step up
+  // and the others back at the working weight raise the load only when the first one reaches the bottom of 6-8.
+  it("raises a try only when it was held, and keeps the first set's reps after a failed one", async () => {
+    const { version } = (await (await call("/v1/plan", { method: "PUT", headers: AGENT, json: PLAN })).json()) as { version: number };
+    const bench = "A.developpe-couche-halteres";
+    const tried = (first: number) => [
+      { k: bench, r: first, rd: 1, w: 32 },
+      { k: bench, r: 7, rd: 2, w: 30 },
+      { k: bench, r: 6, rd: 3, w: 30 },
+    ];
+    await send("A", T0, rounds(bench, 30, [7, 7, 7]), { plan_version: version });
+    await send("A", T0 + 7 * DAY, tried(5), { plan_version: version });
+    expect((await read()).x[bench]).toEqual({ w: 30, l: [7, 7, 6], lw: 30, p: false });
+    await send("A", T0 + 14 * DAY, tried(6), { plan_version: version });
+    expect((await read()).x[bench]).toEqual({ w: 32, l: [6, 7, 6], lw: 30, h: "+2 kg, repars a 6 reps", p: true });
+  });
+
   it("derives from the sessions in the order they were done, and never from one done without its loads", async () => {
     await call("/v1/plan", { method: "PUT", headers: AGENT, json: PLAN });
     // The later session arrives first, as when the watch uploads an old one late.
