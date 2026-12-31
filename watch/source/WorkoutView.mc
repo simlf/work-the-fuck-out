@@ -541,8 +541,9 @@ class WorkoutView extends WatchUi.View {
         return e.hasKey("ps") ? t + " /cote" : t;
     }
 
-    function tryText(key as String) as String {
-        return "Essai " + w.weightLabel(key, (w.weightOf(key) as Float) + w.incOf(key));
+    // "Essai" may wrap away from its load: glued to it, the line is wider than the ring at the bottom of a rest.
+    function tryText(key as String, tail as String) as String {
+        return "Essai " + glue(w.weightLabel(key, (w.weightOf(key) as Float) + w.incOf(key)) + tail);
     }
 
     // A load without "/main", for the short lines about a try.
@@ -580,7 +581,7 @@ class WorkoutView extends WatchUi.View {
         }
         var key = st["x"] as String;
         if (w.tryWeight(st) != null) {
-            return (w.ex[key] as Dictionary)["n"] + " " + glue(tryText(key) + " " + target(w.ex[key] as Dictionary));
+            return (w.ex[key] as Dictionary)["n"] + " " + tryText(key, " " + target(w.ex[key] as Dictionary));
         }
         return setText(key);
     }
@@ -680,7 +681,7 @@ class WorkoutView extends WatchUi.View {
             var e = w.ex[xs[i]] as Dictionary;
             var tries = offered != null && offered.equals(xs[i]);
             items.add([Graphics.FONT_TINY, tries ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE,
-                (e["n"] as String) + " : " + (tries ? tryText(xs[i]) : loadText(xs[i]))]);
+                (e["n"] as String) + " : " + (tries ? tryText(xs[i], "") : loadText(xs[i]))]);
         }
         items.add([Graphics.FONT_XTINY, Graphics.COLOR_BLUE, "Prepare le materiel"]);
         body(dc, items);
@@ -691,7 +692,6 @@ class WorkoutView extends WatchUi.View {
         var t = st["t"] as String;
         var orange = Graphics.COLOR_ORANGE;
         var white = Graphics.COLOR_WHITE;
-        var grey = Graphics.COLOR_LT_GRAY;
 
         if (t.equals("w")) {
             var amount = warmupAmount(st);
@@ -854,13 +854,10 @@ class WorkoutView extends WatchUi.View {
         for (var i = 0; i < xs.size(); i++) {
             var lt = loadText(xs[i]);
             var tries = offered != null && offered.equals(xs[i]);
-            if (tries) {
-                lt = tryText(xs[i]);
-            }
             var name = (w.ex[xs[i]] as Dictionary)["n"] as String;
-            var text = i == 0 && first == null
-                ? (tries ? name + " " + glue(lt + " " + target(w.ex[xs[i]] as Dictionary)) : setText(xs[i]))
-                : name + " " + glue(lt);
+            var carries = i == 0 && first == null;
+            var text = tries ? name + " " + tryText(xs[i], carries ? " " + target(w.ex[xs[i]] as Dictionary) : "")
+                : carries ? setText(xs[i]) : name + " " + glue(lt);
             out.add([lt.equals("poids ?") ? Graphics.COLOR_YELLOW : tries ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, text]);
             if (first != null && (first["x"] as String).equals(xs[i])) {
                 out.add(rampUnknown(first)

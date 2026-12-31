@@ -388,12 +388,12 @@ function testRestsAnnounceTheTry(logger as Test.Logger) as Boolean {
     var w = new Workout("A");
     var v = restBeforeBlock(w, "A1");
     var items = v.shownPreviewItems(dc, v.introAfterRest());
-    Test.assert(texts(items).find("Developpe couche halteres Essai\u00A032\u00A0kg/main|") != null);
+    Test.assert(texts(items).find("Developpe couche halteres Essai 32\u00A0kg/main|") != null);
     var drawn = Fmt.layout(dc, items, 22 + dc.getFontHeight(Graphics.FONT_XTINY), dc.getHeight() - 50);
     Test.assertEqual((drawn[0] as Array<Number>)[0], Graphics.FONT_LARGE);
 
     v = restAfter(w, workingIndex(w, PULL_UPS, 1));
-    Test.assertEqual(row(v.restItems(), 3), "Developpe couche halteres Essai\u00A032\u00A0kg/main\u00A0x6-8");
+    Test.assertEqual(row(v.restItems(), 3), "Developpe couche halteres Essai 32\u00A0kg/main\u00A0x6-8");
     Test.assertEqual(color(v.restItems(), 3), Graphics.COLOR_GREEN);
     var above = v.fitsAboveHint(dc, v.restItems());
     var top = above ? 30 + dc.getFontHeight(Graphics.FONT_XTINY) : 22 + dc.getFontHeight(Graphics.FONT_XTINY);
