@@ -21,3 +21,4 @@ jobs:
       - uses: jdx/mise-action@v2
       - run: mise run test:backend
       - run: mise run test:e2e
+      - run: mise run test:together

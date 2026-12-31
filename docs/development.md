@@ -28,6 +28,10 @@ mise run doctor   # what only a person can do: Garmin SDK Manager sign-in and de
 mise tasks        # every task with its description
 ```
 
+The tasks that need the Worker's npm dependencies install them only when `backend/package.json` or
+`package-lock.json` changed since the last install, so they can run beside a lab server. `mise run --force backend-deps`
+reinstalls them.
+
 Personal settings go in `mise.local.toml` (git-ignored). Other tasks: `mise run watch:install` (build and push to a plugged-in watch), `watch:check` (compare its saved data with the last copy), `beta <version>` (package the private Store beta, see [watch.md](watch.md)), `program`, `agenda <start> <weeks>`, `site` (build the landing page), `image`, `hooks`, `clean`.
 
 ```sh
@@ -42,10 +46,11 @@ mise run lab     # build/muscu-lab.prg: simulator build wired to `mise run lab-s
 | program compiler, profiles, landing page | `mise run test:program` | host (Python) |
 | Worker API | `mise run test:backend` | host (vitest in workerd, local D1) + type check |
 | CLI end-to-end | `mise run test:e2e` | host: real `wrangler dev` + local D1 |
+| lab server beside end-to-end | `mise run test:together` | host: `lab-server` on a free port, then `test:e2e`; the lab server must still answer |
 | Docker builds | `mise run test:docker` | Docker: real compiles must leave no network, finished or interrupted, and a beta package must hold no server value |
 | watch logic | `mise run test:watch` | Mac simulator (the Linux one segfaults on Apple Silicon) |
 
-CI (GitHub Actions) runs the first three. The last two compile the watch app, which needs the Garmin device
+CI (GitHub Actions) runs the first four. The last two compile the watch app, which needs the Garmin device
 files, and the watch suite also needs the Mac simulator. `swift tools/simshot.swift` prints the simulator window id, for
 `screencapture -l <id>`.
 

@@ -67,11 +67,12 @@ run = "sh lab.sh"
 
 # Steps run one after another (not in parallel), in order of speed. Must pass before any push.
 [tasks.check]
-description = "Every test suite and build, in order: test:program, test:backend, test:e2e, build, test:docker, test:watch"
+description = "Every test suite and build, in order: test:program, test:backend, test:e2e, test:together, build, test:docker, test:watch"
 run = [
   { task = "test:program" },
   { task = "test:backend" },
   { task = "test:e2e" },
+  { task = "test:together" },
   { task = "build" },
   { task = "test:docker" },
   { task = "test:watch" },
@@ -92,6 +93,10 @@ description = "wtfo CLI end-to-end against a real local Worker"
 depends = ["backend-deps"]
 dir = "backend"
 run = "sh e2e.sh"
+
+[tasks."test:together"]
+description = "test:e2e beside a running lab server, which must still answer afterwards"
+run = "python3 -m unittest discover -s tools/server-tests"
 
 [tasks."test:docker"]
 description = "Real compiles in Docker: no network left behind, and no server value in the beta package"
@@ -191,4 +196,7 @@ run = "tools/make-key.sh"
 description = "Install the Worker's npm dependencies"
 hide = true
 dir = "backend"
+# `npm ci` deletes node_modules first, which stops a running lab server: skip it until the npm files change.
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
 run = "npx -y npm@11.6.2 ci --no-audit --no-fund"
