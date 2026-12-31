@@ -1,6 +1,7 @@
 // Intent: the approved plan "Plan the run recap on Strava, with the session's objective" and its two answers (name the
 // target pace with the owner's words; say the objective and what was run). Its wording rules, its table of special
 // cases and "never the session's name or note, no heart rate" give the expected values. All figures are invented.
+// The last line names the project's page, wtfo.simonlefourn.fr: the ask to link it there instead of the repository.
 import { exports } from "cloudflare:workers";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const AGENT = { Authorization: "Bearer agent-token" };
 const WATCH = { Authorization: "Bearer watch-token" };
 const DAY = "2026-11-10";
-const CREDIT = "Séance prévue avec WTFO : github.com/simlf/work-the-fuck-out";
+const CREDIT = "Séance prévue avec WTFO : wtfo.simonlefourn.fr";
 
 const call = (method: string, path: string, json?: unknown, headers: Record<string, string> = AGENT) =>
   exports.default.fetch(new Request(`https://wtfo.test${path}`, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) }));
