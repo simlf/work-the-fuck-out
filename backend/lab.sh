@@ -7,7 +7,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT/backend"
 STATE=$(mktemp -d)
 printf 'AGENT_TOKEN=e2e-agent\nWATCH_TOKEN=e2e-watch\n' > .dev.vars
-trap 'kill $DEV 2>/dev/null; rm -rf "$STATE" .dev.vars' EXIT INT TERM
+# The script has left backend/ by the time this runs, and under set -e a failed kill (server already gone) would skip the rm.
+trap 'kill $DEV 2>/dev/null || true; rm -rf "$STATE" "$ROOT/backend/.dev.vars"' EXIT INT TERM
 npx wrangler d1 migrations apply DB --local --persist-to "$STATE" >/dev/null
 npx wrangler dev --ip 127.0.0.1 --port 8787 --persist-to "$STATE" >"$STATE/dev.log" 2>&1 &
 DEV=$!
