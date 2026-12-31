@@ -134,7 +134,9 @@ A profile that also builds a private Connect IQ Store beta names the beta's app 
 (`settings.json`). The cable-installed app then has **Passer a la beta** in its session menu (BAS): the watch asks to
 open the beta and hands it the server URL and tokens on the watch itself, so the package sent to the Store holds
 none. A build with no values of its own keeps them in its storage; a build with built-in values ignores them.
-Neither the simulator nor a watch has run this hand-over yet: no beta has been uploaded.
+On a Forerunner 965 the hand-over worked, and a second version of the beta replaced the first within a day with no
+cable, keeping the loads. That was seen once, and it is not known whether the phone's automatic update setting had to
+be on.
 
 ### The beta package
 
@@ -147,6 +149,9 @@ and never replaces it. It is built from the tracked `watch/`, with no server val
 (every version of a beta needs the same one; a key decrypted for the build is deleted afterwards). Before the package is
 kept, `tools/check_beta_package.py` unpacks it and searches every file for the four values of `secrets/watch.env`, which
 must therefore be present; a package that holds one is deleted.
+
+To put the beta on the watch the first time: it was not found in the phone's Connect IQ app, and the **Download**
+button on the listing's own page installed it at the watch's next sync.
 
 On the watch the beta differs in three ways: its home screen shows `beta <version>`, its menu has **Vider la beta**
 (erases its own storage, then closes; an access handed over goes with it, one entered in Garmin Connect's settings
