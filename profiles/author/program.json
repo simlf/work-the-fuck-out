@@ -22,7 +22,7 @@
   "rotation_rule": "A -> B -> C -> A ... regardless of weekday. 3 sessions/week by default. A 4th session in a week is simply the next one in the rotation. Min 1 non-lifting day between two full body sessions where possible.",
   "progression": {
     "method": "double_progression",
-    "rule": "When ALL sets hit the top of the rep range with clean technique, add the smallest available load next session and restart at the bottom of the range.",
+    "rule": "When ALL sets hit the top of the rep range with clean technique, add the smallest available load next session and restart at the bottom of the range. When the reps stop rising, the watch also offers a try of that load on a first set, and holding it adds it (docs/watch.md).",
     "calibration_weeks": 2,
     "calibration_rule": "Weeks 1-2: find working loads at ~2 RIR and log them. From week 3: last working set of each compound goes to 1 RIR."
   },
@@ -59,7 +59,7 @@
           "exercises": [
             {"name": "Tractions lestees", "category_hint": "PULL_UP", "reps_min": 5, "reps_max": 7, "est_work_s": 40, "rir_last_set": 1,
              "ramp": [{"fraction": 0.0, "reps": 5, "note": "poids du corps"}, {"fraction": 0.5, "reps": 3}],
-             "notes": "Depart avec le lest indique ; ajouter +2,5 kg seulement quand 3x7 propres. Pleine amplitude, menton au-dessus de la barre.",
+             "notes": "Depart avec le lest indique ; ajouter +2,5 kg quand 3x7 propres, ou apres un essai tenu sur la montre. Pleine amplitude, menton au-dessus de la barre.",
              "alternatives": [
                {"name": "Tirage vertical poulie prise large", "category_hint": "PULL_UP", "reps_min": 8, "reps_max": 10, "inc": 5, "start": 0},
                {"name": "Tirage vertical machine prise neutre", "category_hint": "PULL_UP", "reps_min": 8, "reps_max": 10, "inc": 5, "start": 0}
@@ -152,7 +152,7 @@
              ]},
             {"name": "Dips lestes", "category_hint": "TRICEPS_EXTENSION", "reps_min": 6, "reps_max": 10, "est_work_s": 40, "rir_last_set": 1,
              "ramp": [{"fraction": 0.0, "reps": 5, "note": "poids du corps"}],
-             "notes": "Depart avec le lest indique ; ajouter +2,5 kg seulement quand 3x10 propres.",
+             "notes": "Depart avec le lest indique ; ajouter +2,5 kg quand 3x10 propres, ou apres un essai tenu sur la montre.",
              "alternatives": [
                {"name": "Pompes lestees", "category_hint": "PUSH_UP", "reps_min": 8, "reps_max": 12, "inc": 2.5, "start": 0, "added": true},
                {"name": "Dips machine a charge guidee", "category_hint": "TRICEPS_EXTENSION", "inc": 5, "start": 0},

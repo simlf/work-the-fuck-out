@@ -250,10 +250,9 @@ function testSkippedTryIsNoRefusal(logger as Test.Logger) as Boolean {
 (:test)
 function testShortenedAndSwappedSessionsDoNotCount(logger as Test.Logger) as Boolean {
     setUpStore();
-    play("A", BENCH, [7, 7, 6] as Array<Number>, 21);
-    play("A", BENCH, [7, 7, 6] as Array<Number>, 14);
-    play("A", BENCH, [7, 7] as Array<Number>, 10);   // cut short
-    var w = sessionAgo("A", 7);   // the third set went to the barbell
+    play("A", BENCH, [7, 7, 6] as Array<Number>, 28);
+    play("A", BENCH, [7, 7] as Array<Number>, 21);   // cut short
+    var w = sessionAgo("A", 14);   // the third set went to the barbell
     w.idx = workingIndex(w, BENCH, 1);
     w.logSet(7);
     w.idx = workingIndex(w, BENCH, 2);
@@ -261,7 +260,8 @@ function testShortenedAndSwappedSessionsDoNotCount(logger as Test.Logger) as Boo
     var barbell = "A.developpe-couche-halteres~developpe-couche-barre";
     w.swapExercise(BENCH, barbell, workingIndex(w, BENCH, 3));
     logAndSave(w, {barbell => [8, 8, 8] as Array<Number>});
-    Test.assert(offered("A", BENCH) == null);
+    play("A", BENCH, [7, 7, 6] as Array<Number>, 7);
+    Test.assert(offered("A", BENCH) == null);   // one complete session without progress so far
     play("A", BENCH, [7, 7, 6] as Array<Number>, 3);
     Test.assertEqual(offered("A", BENCH), 32.0);
     return true;
@@ -313,7 +313,7 @@ function testTryNeedsEverySetInRangeAndATotalNearTheBest(logger as Test.Logger) 
 (:test)
 function testExcludedExercisesGetTheTargetOnly(logger as Test.Logger) as Boolean {
     // session, exercise, working weight, reps of each set, target of the first set
-    var cases = [["B", "B.mollets", 10.0, 12, 13], ["A", "A.face-pull", 20.0, 16, 17],
+    var cases = [["B", "B.mollets", 30.0, 12, 13], ["A", "A.face-pull", 30.0, 16, 17],
                  ["C", "C.tractions-poids-du-corps", null, 10, 11]];
     for (var i = 0; i < cases.size(); i++) {
         var id = cases[i][0] as String;
