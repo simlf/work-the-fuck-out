@@ -8,7 +8,8 @@ STATE=$(mktemp -d)
 # Own free port, so this can run while `mise run lab-server` holds 8787.
 PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 printf 'AGENT_TOKEN=e2e-agent\nWATCH_TOKEN=e2e-watch\n' > .dev.vars
-trap 'kill $DEV 2>/dev/null; rm -rf "$STATE" .dev.vars' EXIT
+# The script has left backend/ by the time this runs, and under set -e a failed kill (server already gone) would skip the rm.
+trap 'kill $DEV 2>/dev/null || true; rm -rf "$STATE" "$ROOT/backend/.dev.vars"' EXIT
 npx wrangler d1 migrations apply DB --local --persist-to "$STATE" >/dev/null
 npx wrangler dev --port "$PORT" --persist-to "$STATE" >"$STATE/dev.log" 2>&1 &
 DEV=$!
