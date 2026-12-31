@@ -7,8 +7,9 @@ was, with its weights and history intact.
 - **On app start and on demand** (BAS, then `Synchro`; also whenever the settings change) it calls, one request
   at a time: `GET /v1/plan`; `GET /v1/plan/sessions/<id>` for every session only when the plan version differs
   from the installed one (all or none: a download that fails halfway keeps the previous program);
-  `GET /v1/today?date=<watch local date>`; when that day holds a run, `GET /v1/today/run.fit?date=...` (below); then
-  `POST /v1/workouts` for every record the server has not confirmed. A plan only replaces sessions, names and
+  `POST /v1/workouts` for every record the server has not confirmed; `GET /v1/today?date=<watch local date>`, after
+  the uploads because the server works out the rotation's next session from those it has received, and also when an
+  upload failed; when that day holds a run, `GET /v1/today/run.fit?date=...` (below). A plan only replaces sessions, names and
   rotation (`Program.mc`): working weights, last reps, last weights, hints,
   rotation pointer and history are never touched. Without a plan, or offline, the built-in program runs.
 - **After a session is saved** the record is queued and uploaded at once (body = the history record, plus
