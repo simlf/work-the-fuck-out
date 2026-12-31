@@ -32,7 +32,7 @@ export type RecapInput = {
 
 export type Recap = { title: string; description: string; tonnage_kg: number | null };
 
-export const CREDIT = "Enregistré avec WTFO : github.com/simlf/work-the-fuck-out";
+export const CREDIT = "Enregistré avec WTFO : wtfo.simonlefourn.fr";
 
 const fr = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 

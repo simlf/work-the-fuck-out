@@ -1,5 +1,6 @@
 // Intent: the approved plan "Plan the weights and tonnage recap on Strava" - an agent reads, for a recorded session,
 // the title, description and tonnage to publish. Its example session B and its counting rules are the expected values.
+// The last line names the project's page, wtfo.simonlefourn.fr: the ask to link it there instead of the repository.
 import { exports } from "cloudflare:workers";
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -72,7 +73,7 @@ describe("session recap", () => {
         "- Face pull : 2 × 15 à 15 kg",
         "- Hollow hold : 2 × 30 s",
         "",
-        "Enregistré avec WTFO : github.com/simlf/work-the-fuck-out",
+        "Enregistré avec WTFO : wtfo.simonlefourn.fr",
       ].join("\n"),
       tonnage_kg: 7695,
     });

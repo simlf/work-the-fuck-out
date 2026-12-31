@@ -61,7 +61,7 @@ the agenda, so they are identified as `<date>-strength-<n>`; a strength workout 
 
 ## Recap of a strength session
 
-`GET /v1/workouts/:id/recap` (agent token only; `id` as listed by `GET /v1/workouts`) answers what to publish about one recorded session: `id`, `session`, `date`, `duration_min`, `title` (`Muscu B · 7,7 t`), `description` (tonnage and number of sets, one line per exercise with its loads, then a credit line naming this repository) and `tonnage_kg`. It only reads; nothing is sent anywhere.
+`GET /v1/workouts/:id/recap` (agent token only; `id` as listed by `GET /v1/workouts`) answers what to publish about one recorded session: `id`, `session`, `date`, `duration_min`, `title` (`Muscu B · 7,7 t`), `description` (tonnage and number of sets, one line per exercise with its loads, then a credit line naming the project's page, `wtfo.simonlefourn.fr`) and `tonnage_kg`. It only reads; nothing is sent anywhere.
 
 Tonnage counts the logged working sets, as weight times reps:
 
@@ -81,7 +81,7 @@ reads; nothing is sent anywhere.
 
 ```json
 {"id": 12, "date": "2026-11-10", "title": "Fractionné · 6 × 3 min",
- "description": "Objectif : 6 × 3 min à allure semi (4:40 à 4:50/km), récup 2 min\nCouru : 6 × 3 min à 4:45/km en moyenne\n\nSéance prévue avec WTFO : github.com/simlf/work-the-fuck-out"}
+ "description": "Objectif : 6 × 3 min à allure semi (4:40 à 4:50/km), récup 2 min\nCouru : 6 × 3 min à 4:45/km en moyenne\n\nSéance prévue avec WTFO : wtfo.simonlefourn.fr"}
 ```
 
 The text is built from the planned session's type, steps, duration or distance, target pace and `recap` words. The

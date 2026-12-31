@@ -19,7 +19,7 @@ export type RunRecapInput = {
 
 export type RunRecap = { title: string; description: string } | { reason: string };
 
-export const RUN_CREDIT = "Séance prévue avec WTFO : github.com/simlf/work-the-fuck-out";
+export const RUN_CREDIT = "Séance prévue avec WTFO : wtfo.simonlefourn.fr";
 
 const TITLES: Record<string, string> = {
   z2: "Endurance fondamentale",
