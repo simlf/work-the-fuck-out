@@ -1593,6 +1593,106 @@ describe("runs", () => {
     });
   });
 
+  describe("climb, replacement and deletion", () => {
+    const D1 = "2026-11-30"; // the day before NOW
+    const FULL = `${D1}-strength-1`;
+    const CLIMB = { kind: "cardio", modality: "climb", date: D1, duration_s: 5400 };
+    const del = (id: number, headers: Record<string, string> = AGENT) => call(`/v1/runs/${id}`, { method: "DELETE", headers });
+    const day = async () => (await ctxOf()).agenda.recent.days.find((d: any) => d.date === D1);
+    const snapshot = async () => {
+      const c = await ctxOf();
+      return { next: c.next_session, days: c.agenda.recent.days };
+    };
+    const plan = async (items: unknown[]) => {
+      await call("/v1/plan", { method: "PUT", headers: AGENT, json: PLAN });
+      expect((await putAgenda({ days: [{ date: D1, items }] })).status).toBe(200);
+    };
+    const lift = (session: string) =>
+      call("/v1/workouts", { method: "POST", headers: WATCH, json: workout(session, Date.parse(`${D1}T17:00:00Z`) / 1000, []) });
+
+    it("a replacing climb closes a skipped full body, and deleting it restores the day", async () => {
+      await plan([{ kind: "strength", ref: "next" }]);
+      const before = await snapshot();
+      expect(before.days[0].items[0]).toMatchObject({ id: FULL, status: "skipped", owed: true });
+
+      const res = await post({ ...CLIMB, replaces: FULL });
+      expect(res.status).toBe(201);
+      const climb = (await res.json()) as any;
+      expect(climb).toMatchObject({ modality: "climb", replaces: FULL, planned: false, agenda_item_id: null });
+      const after = await snapshot();
+      expect(after.next).toBe(before.next);
+      expect(after.days[0].items[0]).toMatchObject({ status: "replaced", owed: false });
+      expect(after.days[0].summary).toEqual({ planned: 1, done: 0, skipped: 0, skipped_foundation: 0, skipped_bonus: 0, extra: 0 });
+
+      expect((await del(climb.id)).status).toBe(200);
+      expect(await snapshot()).toEqual(before);
+      expect((await del(climb.id)).status).toBe(404);
+    });
+
+    it("refuses replaces on an unknown or done item, and answers a repeat as a duplicate", async () => {
+      await plan([{ kind: "strength", ref: "A" }, Z2]);
+      await lift("A");
+      for (const replaces of [FULL, "nope", `${TODAY}-strength-1`, ""]) {
+        expect((await post({ ...CLIMB, replaces })).status, replaces).toBe(400);
+      }
+      expect(await runs()).toHaveLength(0);
+      const first = await post({ ...CLIMB, start_time: "10:00", replaces: "z2" });
+      expect(first.status).toBe(201);
+      const again = await post({ ...CLIMB, start_time: "10:00", replaces: "z2" });
+      expect(await again.json()).toMatchObject({ duplicate: true, replaces: "z2" });
+      // a second record cannot stand for the same item
+      expect((await post({ ...CLIMB, replaces: "z2" })).status).toBe(400);
+    });
+
+    it("a replacing record matches no item, and later sessions claim what was not replaced first", async () => {
+      await plan([{ kind: "strength", ref: "A" }, { kind: "strength", ref: "B" }, { kind: "cardio", modality: "climb", id: "wall", duration_min: 90 }]);
+      await post({ ...CLIMB, replaces: FULL });
+      expect((await day()).items.map((i: any) => i.status)).toEqual(["replaced", "skipped", "skipped"]);
+      await lift("A");
+      expect((await day()).items.map((i: any) => i.status)).toEqual(["replaced", "done", "skipped"]);
+    });
+
+    it("counts a replacing record as extra once the item it names is lifted after all or gone", async () => {
+      await plan([{ kind: "strength", ref: "A" }]);
+      await post({ ...CLIMB, replaces: FULL });
+      await lift("A");
+      expect((await day()).summary).toMatchObject({ done: 1, extra: 1 });
+      await env.DB.prepare("DELETE FROM workouts").run();
+      await env.DB.prepare("DELETE FROM agenda").run();
+      expect((await day()).summary).toMatchObject({ planned: 0, extra: 1 });
+    });
+
+    it("matches the day again after a deletion", async () => {
+      await plan([{ kind: "cardio", modality: "climb", id: "wall", duration_min: 90 }]);
+      const first = (await (await post({ ...CLIMB, start_time: "10:00" })).json()) as any;
+      const second = (await (await post({ ...CLIMB, start_time: "18:00" })).json()) as any;
+      expect([first.agenda_item_id, second.agenda_item_id]).toEqual(["wall", null]);
+      expect((await del(first.id)).status).toBe(200);
+      expect(await runs()).toMatchObject([{ id: second.id, planned: true, agenda_item_id: "wall" }]);
+    });
+
+    it("a done run claims an item that was not replaced first, then the replaced one", async () => {
+      await plan([Z2, TEMPO]);
+      await post({ ...CLIMB, replaces: "z2" });
+      await post({ ...RUN, date: D1, start_time: "07:00" }); // closest to z2
+      expect((await day()).items.map((i: any) => i.status)).toEqual(["replaced", "done"]);
+      await post({ ...RUN, date: D1, start_time: "19:00" });
+      expect((await day()).items.map((i: any) => i.status)).toEqual(["done", "done"]);
+    });
+
+    it("deletes only a record entered by hand, and only for the agent", async () => {
+      for (const [source, start_time] of [["garmin", "08:00"], ["watch", "09:00"]]) {
+        const r = (await (await post({ ...CLIMB, source, start_time })).json()) as any;
+        expect((await del(r.id)).status, source).toBe(400);
+      }
+      const unsourced = (await (await post({ ...CLIMB, start_time: "11:00", garmin_activity_id: "424242" })).json()) as any;
+      expect((await del(unsourced.id)).status, "Garmin id, no source").toBe(400);
+      const manual = (await (await post({ ...CLIMB, start_time: "10:00" })).json()) as any;
+      expect((await del(manual.id, WATCH)).status).toBe(403);
+      expect(await runs()).toHaveLength(4);
+    });
+  });
+
   describe("context", () => {
     const todayLocal = async () => ((await (await call("/v1/agenda", { headers: AGENT })).json()) as any).from as string;
     const ago = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) - n * DAY * 1000).toISOString().slice(0, 10);

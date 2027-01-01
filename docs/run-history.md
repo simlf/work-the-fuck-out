@@ -12,7 +12,7 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
   agenda cardio), `distance_m` (0..200000), `avg_hr`, `max_hr` (30..250, max >= avg), `avg_pace_s_per_km`
   (runs only, 60..3600), `source` (`garmin`, `watch`, `manual`; default `watch` for the watch token, `manual`
   for the agent), `garmin_activity_id` (1..32 of letters, digits, `_`, `-`; a number is accepted),
-  `note` (max 500), and these run facts, as a training platform such as intervals.icu holds them:
+  `note` (max 500), `replaces` (see [Replacing a planned session](#replacing-a-planned-session)), and these run facts, as a training platform such as intervals.icu holds them:
   `training_load` (integer 0..2000), `hr_zone_s` (seconds spent in each heart-rate zone, zone 1 first) and
   `hr_zone_bpm` (that day's upper bound of each zone in bpm, not decreasing), both arrays of 3..10 integers
   (seconds 0..86400 adding up to at most `duration_s`, bpm 30..250) and, when both are sent, of the same length;
@@ -24,6 +24,9 @@ Strength sessions already come from `POST /v1/workouts`; this adds runs and othe
   activity. A repeat returns 200 with `duplicate: true` and the first record; no stored value is overwritten.
   The exception is the run facts above and `laps`: a repeat fills those still `null` and leaves the others, so a
   daily job can backfill runs recorded before they existed.
+- `DELETE /v1/runs/:id` (agent token only) removes a record with `source: manual` and matches its day again; it
+  returns the removed record with `deleted: true`. A record from Garmin or the watch, or one with a
+  `garmin_activity_id`, is refused (400); an unknown id is 404.
 - `GET /v1/runs?from=YYYY-MM-DD&to=YYYY-MM-DD` (agent token only; local dates, inclusive; default the last
   28 days; at most 366 days), newest first, run facts included.
 
@@ -40,9 +43,28 @@ duration or distance, then the earliest slot. An item is claimed once, so a seco
 extra one. The result does not depend on the order records arrive in, and it is recomputed for the days a
 `PUT /v1/agenda` replaces, so re-planning a day (today or later) updates the flags of the runs already on it.
 
+## Replacing a planned session
+
+When the owner says a session stood for a planned one (a climb instead of a full body), record it with `replaces`:
+the id of an agenda item of the same date, as `GET /v1/context` lists it (`<date>-strength-<n>` for strength). A
+cardio session replaces a strength session only when the owner says so for that day; the coach never proposes it.
+
+- The item must be neither done nor already replaced, otherwise the request is rejected (400).
+- The item then has `status: replaced` and `owed: false`. The strength rotation does not move: `next_session` stays
+  the session that was not done.
+- The record matches no item (`planned: false`). It is not counted as an `extra` session while the item it names
+  reads `replaced`; once that item is done after all, or is no longer on the day, it counts as one.
+- A session done later that day claims an item that was not replaced first; when only the replaced one is free, it
+  claims it and the item reads `done`.
+- A repeat of a known activity never changes `replaces`. To take a replacement back, delete the record (`manual`, without a `garmin_activity_id`).
+- `replaces` holds the item's id. A strength id is its position among the day's strength items, so re-planning the
+  strength items of a day that has a replacement moves the replacement with the position.
+- `GET /v1/today`, which the watch reads, still lists a replaced item.
+
+
 **For the agent.** `GET /v1/context` gains `runs` (runs of the window, `days` default 28, newest first) and
 `agenda.recent`: the last 14 days up to today, each day listing its agenda `items` (each with `id` and
-`status`: `done`, `skipped` once the day is over, `pending` for today and later), the `done` sessions (runs,
+`status`: `done`, `replaced`, `skipped` once the day is over, `pending` for today and later), the `done` sessions (runs,
 cardio and strength workouts, each with `planned` and `agenda_item_id`) and a `summary`
 (`planned`, `done`, `skipped`, `skipped_foundation`, `skipped_bonus`, `extra`; each item also has `required` and
 `owed`, see [agenda-and-limits.md](agenda-and-limits.md)). Only days with an agenda item or something done are listed. The

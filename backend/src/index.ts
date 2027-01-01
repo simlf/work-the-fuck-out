@@ -511,7 +511,7 @@ const RECENT_DAYS = 14;
 const RUN_TYPES = ["z2", "easy", "tempo", "interval", "long", "recovery", "free"] as const;
 // yoga, mobility (and pilates and the like) and class (a group class: RPM, Hyrox, CrossFit...) are not cardio
 // machines but are planned and recorded the same way: a duration, an optional intensity band, required or optional.
-const CARDIO_MODALITIES = ["swim", "skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "yoga", "mobility", "class", "other"] as const;
+const CARDIO_MODALITIES = ["swim", "skierg", "bike", "indoor-bike", "elliptical", "stairs", "rower", "climb", "yoga", "mobility", "class", "other"] as const;
 const STEP_TYPES = ["warm", "work", "steady", "cool"] as const;
 const ID_RE = /^[A-Za-z0-9._~-]{1,64}$/;
 
@@ -972,6 +972,7 @@ type RunIn = {
   source: string;
   garmin_activity_id: string | null;
   note: string | null;
+  replaces: string | null;
   laps: Lap[] | null;
 } & RunFacts;
 
@@ -1008,7 +1009,7 @@ function parseLaps(v: unknown): Lap[] {
 
 const RUN_KEYS = [
   "date", "start_time", "started_at", "kind", "modality", "duration_s", "distance_m", "avg_hr", "max_hr",
-  "avg_pace_s_per_km", "source", "garmin_activity_id", "note", "laps", ...FACT_COLS,
+  "avg_pace_s_per_km", "source", "garmin_activity_id", "note", "replaces", "laps", ...FACT_COLS,
 ];
 
 // Strict: unknown keys and out-of-range values are rejected, never clamped.
@@ -1084,6 +1085,7 @@ function parseRunIn(b: Record<string, unknown>, role: Role): RunIn {
     source,
     garmin_activity_id: garmin,
     note: optional(b.note, (x) => str(x, "note", 500)),
+    replaces: optional(b.replaces, (x) => str(x, "replaces", 64)),
     laps: optional(b.laps, parseLaps),
     training_load: optional(b.training_load, (x) => int(x, "training_load", 0, 2000)),
     hr_zone_s: zoneS,
@@ -1111,10 +1113,11 @@ type RunRow = {
   planned: number;
   agenda_item_id: string | null;
   note: string | null;
+  replaces: string | null;
 } & { [K in keyof RunFacts]: K extends "hr_zone_s" | "hr_zone_bpm" ? string | null : RunFacts[K] };
 
 const RUN_COLS =
-  "id, date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, planned, agenda_item_id, note, " +
+  "id, date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, planned, agenda_item_id, note, replaces, " +
   FACT_COLS.join(", ");
 
 function runOut(r: RunRow) {
@@ -1154,6 +1157,7 @@ async function fillEmptyFacts(db: D1Database, known: RunRow, r: RunIn): Promise<
 // result does not depend on the order the records arrived. Closest = (1) same modality, (2) fewest target bands
 // (HR, pace) the average falls outside of, (3) smallest relative gap in duration or distance, (4) earliest slot.
 // No free item of that kind = unplanned (an extra session). Strength is matched against workouts separately.
+// A record that `replaces` an item claims none, and a replaced item is claimed only when no other one is free.
 
 function plannedExtent(item: StoredItem): { duration_s?: number; distance_m?: number } {
   if (typeof item.duration_min === "number") return { duration_s: item.duration_min * 60 };
@@ -1171,7 +1175,7 @@ function plannedExtent(item: StoredItem): { duration_s?: number; distance_m?: nu
   return {};
 }
 
-type Matchable = Pick<RunRow, "id" | "date" | "start_time" | "kind" | "modality" | "duration_s" | "distance_m" | "avg_hr" | "avg_pace_s_per_km">;
+type Matchable = Pick<RunRow, "id" | "date" | "start_time" | "kind" | "modality" | "duration_s" | "distance_m" | "avg_hr" | "avg_pace_s_per_km" | "replaces">;
 
 function outside(v: number | null, band: unknown): number {
   if (v === null || !Array.isArray(band)) return 0;
@@ -1201,13 +1205,14 @@ function lessThan(a: number[], b: number[]): boolean {
 function assignRuns(runs: Matchable[], items: StoredItem[]): Map<number, string | null> {
   const out = new Map<number, string | null>();
   const claimed = new Set<number>();
-  const ordered = [...runs].sort((a, b) => (a.start_time ?? "99:99").localeCompare(b.start_time ?? "99:99") || a.id - b.id);
+  const replaced = new Set(runs.map((r) => r.replaces));
+  const ordered = [...runs].filter((r) => r.replaces === null).sort((a, b) => (a.start_time ?? "99:99").localeCompare(b.start_time ?? "99:99") || a.id - b.id);
   for (const run of ordered) {
     let best = -1;
     let bestScore: number[] = [];
     items.forEach((item, slot) => {
       if (item.kind !== run.kind || typeof item.id !== "string" || claimed.has(slot)) return;
-      const score = matchScore(run, item, slot);
+      const score = [replaced.has(item.id) ? 1 : 0, ...matchScore(run, item, slot)];
       if (best === -1 || lessThan(score, bestScore)) {
         best = slot;
         bestScore = score;
@@ -1262,6 +1267,14 @@ async function findRun(db: D1Database, r: RunIn): Promise<RunRow | null> {
   return null;
 }
 
+// `replaces` must name an item of the record's date that nothing stands for yet.
+async function checkReplaces(db: D1Database, date: string, id: string) {
+  const [day] = await daySummaries(db, date, date, localToday());
+  const item = day?.items.find((i) => i.id === id);
+  if (!item) throw new BadRequest(`replaces: no agenda item ${id} on ${date}`);
+  if (item.status === "done" || item.status === "replaced") throw new BadRequest(`replaces: ${id} on ${date} is already ${item.status}`);
+}
+
 // Idempotent: the same garmin_activity_id, or the same date + start_time + kind, is the same activity; the first
 // record wins and a repeat returns it with duplicate: true (200); nothing is overwritten, only empty run facts and laps
 // are filled.
@@ -1270,14 +1283,16 @@ app.post("/v1/runs", ANY, async (c) => {
   const db = c.env.DB;
   const dup = await findRun(db, r);
   if (dup) return c.json({ ...runOut(await fillEmptyFacts(db, dup, r)), duplicate: true }, 200);
+  // after the duplicate check: a repeat of the record that replaced an item must not be refused for it
+  if (r.replaces !== null) await checkReplaces(db, r.date, r.replaces);
 
   const inserted = await db
     .prepare(
-      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, laps, received_at, ${FACT_COLS.join(", ")})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${FACT_COLS.map(() => "?").join(", ")})
+      `INSERT INTO runs (date, start_time, kind, modality, duration_s, distance_m, avg_hr, max_hr, avg_pace_s_per_km, source, garmin_activity_id, note, replaces, laps, received_at, ${FACT_COLS.join(", ")})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${FACT_COLS.map(() => "?").join(", ")})
        ON CONFLICT DO NOTHING RETURNING id`,
     )
-    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, lapsValue(r), nowIso(), ...FACT_COLS.map((k) => factValue(r, k)))
+    .bind(r.date, r.start_time, r.kind, r.modality, r.duration_s, r.distance_m, r.avg_hr, r.max_hr, r.avg_pace_s_per_km, r.source, r.garmin_activity_id, r.note, r.replaces, lapsValue(r), nowIso(), ...FACT_COLS.map((k) => factValue(r, k)))
     .first<{ id: number }>();
   if (!inserted) {
     // lost a race with the same activity
@@ -1292,6 +1307,20 @@ app.post("/v1/runs", ANY, async (c) => {
   if (stmts.length > 0) await db.batch(stmts);
   const row = await db.prepare(`SELECT ${RUN_COLS} FROM runs WHERE id = ?`).bind(inserted.id).first<RunRow>();
   return c.json({ ...runOut(row!), duplicate: false }, 201);
+});
+
+// Takes back a record entered by hand; the day is then matched again without it. What Garmin or the watch
+// recorded happened, so it stays. A record sent without a source is stored as manual, so a Garmin id counts too.
+app.delete("/v1/runs/:id", AGENT, async (c) => {
+  const db = c.env.DB;
+  const run = await db.prepare(`SELECT ${RUN_COLS} FROM runs WHERE id = ?`).bind(Number(c.req.param("id"))).first<RunRow>();
+  if (!run) return c.json({ error: "unknown run" }, 404);
+  if (run.source !== "manual") throw new BadRequest(`only a record with source manual can be deleted; this one has source ${run.source}`);
+  if (run.garmin_activity_id !== null) throw new BadRequest("a record with a garmin_activity_id is a Garmin activity and cannot be deleted");
+  const others = (await runsBetween(db, run.date, run.date)).filter((r) => r.id !== run.id);
+  const items = (await agendaRows(db, run.date, run.date)).map((x) => x.item);
+  await db.batch([db.prepare("DELETE FROM runs WHERE id = ?").bind(run.id), ...rematchStatements(db, others, new Map([[run.date, items]]))]);
+  return c.json({ ...runOut(run), deleted: true });
 });
 
 // Local calendar dates, inclusive. Default: the last 28 days up to today.
@@ -1351,27 +1380,33 @@ async function workoutsByDay(db: D1Database, from: string, to: string): Promise<
     .filter((w) => w.date >= from && w.date <= to);
 }
 
-// Strength workouts claim strength items in start order: same session id first, then "next", then any.
-function assignStrength(workouts: WorkoutDay[], items: StoredItem[]): (number | null)[] {
+// Strength workouts claim strength items in start order: one that was not replaced first, and among those the same
+// session id first, then "next", then any.
+function assignStrength(workouts: WorkoutDay[], items: StoredItem[], replaced: (slot: number) => boolean): (number | null)[] {
   const claimed = new Set<number>();
   return workouts.map((w) => {
-    const free = (pred: (i: StoredItem) => boolean) => items.findIndex((it, slot) => it.kind === "strength" && !claimed.has(slot) && pred(it));
-    let slot = free((it) => it.ref === w.session);
-    if (slot === -1) slot = free((it) => it.ref === "next");
-    if (slot === -1) slot = free(() => true);
+    const preferences = [(it: StoredItem) => it.ref === w.session, (it: StoredItem) => it.ref === "next", () => true];
+    let slot = -1;
+    for (const skipReplaced of [true, false]) {
+      for (const pred of preferences) {
+        if (slot !== -1) break;
+        slot = items.findIndex((it, s) => it.kind === "strength" && !claimed.has(s) && !(skipReplaced && replaced(s)) && pred(it));
+      }
+    }
     if (slot === -1) return null;
     claimed.add(slot);
     return slot;
   });
 }
 
-// status: "done" | "skipped" (day is over, nothing done) | "pending" (today or later).
+// status: "done" | "replaced" (a record stands for it) | "skipped" (day is over, nothing done) | "pending" (today or later).
 // required: true for the foundation (strength items, and runs or cardio the plan marked required), false for a bonus.
 // owed: the item was skipped and is foundation, so it is to be rescheduled; a skipped bonus is never owed.
 function daySummary(date: string, today: string, items: StoredItem[], runs: RunRow[], workouts: WorkoutDay[]) {
   const strengthId = (slot: number) => `${date}-strength-${items.slice(0, slot + 1).filter((i) => i.kind === "strength").length}`;
   const sRuns = [...runs].sort((a, b) => (a.start_time ?? "99:99").localeCompare(b.start_time ?? "99:99") || a.id - b.id);
-  const matchedStrength = assignStrength(workouts, items);
+  const replacedIds = new Set(runs.map((r) => r.replaces));
+  const matchedStrength = assignStrength(workouts, items, (slot) => replacedIds.has(strengthId(slot)));
 
   const doneIds = new Set<string>();
   const done: Record<string, unknown>[] = [];
@@ -1388,6 +1423,7 @@ function daySummary(date: string, today: string, items: StoredItem[], runs: RunR
       avg_pace_s_per_km: r.avg_pace_s_per_km,
       planned: r.planned === 1,
       agenda_item_id: r.agenda_item_id,
+      replaces: r.replaces,
     });
   }
   workouts.forEach((w, i) => {
@@ -1400,12 +1436,13 @@ function daySummary(date: string, today: string, items: StoredItem[], runs: RunR
 
   const outItems = items.map((item, slot) => {
     const id = item.kind === "strength" ? strengthId(slot) : (item.id as string);
-    const status = doneIds.has(id) ? "done" : date < today ? "skipped" : "pending";
+    const status = doneIds.has(id) ? "done" : replacedIds.has(id) ? "replaced" : date < today ? "skipped" : "pending";
     const required = isFoundation(item);
     // owed: a skipped foundation session is rescheduled and the plan adapted; a skipped bonus is never owed
     return { ...item, id, required, status, owed: status === "skipped" && required };
   });
   const count = (s: string) => outItems.filter((i) => i.status === s).length;
+  const stoodFor = new Set<unknown>(outItems.filter((i) => i.status === "replaced").map((i) => i.id));
   const skippedFoundation = outItems.filter((i) => i.owed).length;
   return {
     date,
@@ -1417,7 +1454,8 @@ function daySummary(date: string, today: string, items: StoredItem[], runs: RunR
       skipped: count("skipped"),
       skipped_foundation: skippedFoundation,
       skipped_bonus: count("skipped") - skippedFoundation,
-      extra: done.filter((d) => d.planned === false).length,
+      // a record standing for a replaced item is not one on top of the plan
+      extra: done.filter((d) => d.planned === false && !stoodFor.has(d.replaces)).length,
     },
   };
 }
