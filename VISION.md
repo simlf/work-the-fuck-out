@@ -19,7 +19,8 @@ The coach plans and advises between sessions and adapts from one day to the next
 The foundation of a week is three full-body sessions and one easy run.
 The weekly run is held, because an aerobic base takes time to build.
 High-intensity cardio, long easy rides, yoga and mobility are bonus: offered, never mandatory.
-A bonus session may replace another bonus session, never a foundation session, and cardio never replaces strength.
+A bonus session may replace another bonus session, never a foundation session.
+A cardio session replaces a strength session only when the owner says so for that day; the coach never proposes it.
 A skipped foundation session is recorded as skipped, then rescheduled, and the plan around it is adapted; a skipped bonus session is never owed and never rescheduled.
 Without a gym, or without it at the hours the plan needs, the coach offers a session that needs none: high-intensity, a run, or a ride.
 Skill goals the owner names, such as a first muscle-up, ride in the bonus street sessions.

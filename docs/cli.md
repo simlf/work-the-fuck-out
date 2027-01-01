@@ -34,6 +34,9 @@ cli/wtfo limits set run-max-distance --meters 7000 --until 2027-01-15   # owner 
 - Agent-friendly: no prompts, exit code 0/1, errors on stderr, the token is never printed.
   `agenda show` and `agenda today` print text; add `--json` for the raw response.
 
+Done runs and cardio, `climb` included, are recorded and removed through the API (`POST` and `DELETE /v1/runs`, see
+[run-history.md](run-history.md)); the CLI has no command for them.
+
 Config: `WTFO_URL` and `WTFO_TOKEN`, or an optional SOPS-encrypted `secrets/wtfo.enc.yaml` (keys `url`, `agent_token`) that you create yourself.
 The agent token can do everything; the watch token only reads the plan and today's agenda, uploads what was done and keeps the copy of its loads.
 Whitespace around a value, such as the line break a pasted token ends in, is dropped. A control or non-ASCII character

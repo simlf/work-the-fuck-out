@@ -13,7 +13,7 @@ up to 10 items of three kinds:
   a string (max 40 chars, for example `allure semi`) is **published** as the name of the target pace.
 - `cardio`: any other planned session: other cardio (for example when the legs are tired after heavy
   squats), and non-cardio bonus sessions told apart by `modality`.
-  `modality` (swim, skierg, bike, indoor-bike, elliptical, stairs, rower, yoga, mobility, class, other; `yoga`
+  `modality` (swim, skierg, bike, indoor-bike, elliptical, stairs, rower, climb, yoga, mobility, class, other; `yoga`
   also covers Pilates, `mobility` stretching, `class` a group class such as RPM or Hyrox),
   `duration_min` or `distance_m` (exactly one, same limits as runs: 1..600 min, 1..100000 m; with `steps`
   both may be left out), optional `name`, `target` (`zone` 1..5, `hr_bpm` `[low, high]`; no pace),
@@ -47,7 +47,9 @@ skipped bonus is never owed and never rescheduled.
 
 `GET /v1/context` makes the difference readable in `agenda.days` and `agenda.recent.days`: every item carries
 `required` (true for a strength item and a required run or cardio), `status` (`done`, `skipped` once the day is
-over, `pending`) and `owed`, which is true only for a skipped foundation item (to reschedule). Each day's
+over, `pending`, or `replaced` when a record [stands for it](run-history.md)) and `owed`, which is true only for a
+skipped foundation item (to reschedule). A cardio session replaces a strength session only when the owner says so for
+that day; the coach never proposes it (VISION.md). Each day's
 `summary` splits the skips into `skipped_foundation` and `skipped_bonus` (`skipped` is their sum).
 
 ### Agenda safety: no rewriting the past, history, limits
