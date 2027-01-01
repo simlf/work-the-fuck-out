@@ -1310,12 +1310,13 @@ app.post("/v1/runs", ANY, async (c) => {
 });
 
 // Takes back a record entered by hand; the day is then matched again without it. What Garmin or the watch
-// recorded happened, so it stays.
+// recorded happened, so it stays. A record sent without a source is stored as manual, so a Garmin id counts too.
 app.delete("/v1/runs/:id", AGENT, async (c) => {
   const db = c.env.DB;
   const run = await db.prepare(`SELECT ${RUN_COLS} FROM runs WHERE id = ?`).bind(Number(c.req.param("id"))).first<RunRow>();
   if (!run) return c.json({ error: "unknown run" }, 404);
   if (run.source !== "manual") throw new BadRequest(`only a record with source manual can be deleted; this one has source ${run.source}`);
+  if (run.garmin_activity_id !== null) throw new BadRequest("a record with a garmin_activity_id is a Garmin activity and cannot be deleted");
   const others = (await runsBetween(db, run.date, run.date)).filter((r) => r.id !== run.id);
   const items = (await agendaRows(db, run.date, run.date)).map((x) => x.item);
   await db.batch([db.prepare("DELETE FROM runs WHERE id = ?").bind(run.id), ...rematchStatements(db, others, new Map([[run.date, items]]))]);
@@ -1441,6 +1442,7 @@ function daySummary(date: string, today: string, items: StoredItem[], runs: RunR
     return { ...item, id, required, status, owed: status === "skipped" && required };
   });
   const count = (s: string) => outItems.filter((i) => i.status === s).length;
+  const stoodFor = new Set<unknown>(outItems.filter((i) => i.status === "replaced").map((i) => i.id));
   const skippedFoundation = outItems.filter((i) => i.owed).length;
   return {
     date,
@@ -1452,8 +1454,8 @@ function daySummary(date: string, today: string, items: StoredItem[], runs: RunR
       skipped: count("skipped"),
       skipped_foundation: skippedFoundation,
       skipped_bonus: count("skipped") - skippedFoundation,
-      // a record standing for a planned session is not one on top of the plan
-      extra: done.filter((d) => d.planned === false && !d.replaces).length,
+      // a record standing for a replaced item is not one on top of the plan
+      extra: done.filter((d) => d.planned === false && !stoodFor.has(d.replaces)).length,
     },
   };
 }

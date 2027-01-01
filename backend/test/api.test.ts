@@ -1652,6 +1652,25 @@ describe("runs", () => {
       expect((await day()).items.map((i: any) => i.status)).toEqual(["replaced", "done", "skipped"]);
     });
 
+    it("counts a replacing record as extra once the item it names is lifted after all or gone", async () => {
+      await plan([{ kind: "strength", ref: "A" }]);
+      await post({ ...CLIMB, replaces: FULL });
+      await lift("A");
+      expect((await day()).summary).toMatchObject({ done: 1, extra: 1 });
+      await env.DB.prepare("DELETE FROM workouts").run();
+      await env.DB.prepare("DELETE FROM agenda").run();
+      expect((await day()).summary).toMatchObject({ planned: 0, extra: 1 });
+    });
+
+    it("matches the day again after a deletion", async () => {
+      await plan([{ kind: "cardio", modality: "climb", id: "wall", duration_min: 90 }]);
+      const first = (await (await post({ ...CLIMB, start_time: "10:00" })).json()) as any;
+      const second = (await (await post({ ...CLIMB, start_time: "18:00" })).json()) as any;
+      expect([first.agenda_item_id, second.agenda_item_id]).toEqual(["wall", null]);
+      expect((await del(first.id)).status).toBe(200);
+      expect(await runs()).toMatchObject([{ id: second.id, planned: true, agenda_item_id: "wall" }]);
+    });
+
     it("a done run claims an item that was not replaced first, then the replaced one", async () => {
       await plan([Z2, TEMPO]);
       await post({ ...CLIMB, replaces: "z2" });
@@ -1666,9 +1685,11 @@ describe("runs", () => {
         const r = (await (await post({ ...CLIMB, source, start_time })).json()) as any;
         expect((await del(r.id)).status, source).toBe(400);
       }
+      const unsourced = (await (await post({ ...CLIMB, start_time: "11:00", garmin_activity_id: "424242" })).json()) as any;
+      expect((await del(unsourced.id)).status, "Garmin id, no source").toBe(400);
       const manual = (await (await post({ ...CLIMB, start_time: "10:00" })).json()) as any;
       expect((await del(manual.id, WATCH)).status).toBe(403);
-      expect(await runs()).toHaveLength(3);
+      expect(await runs()).toHaveLength(4);
     });
   });
 
